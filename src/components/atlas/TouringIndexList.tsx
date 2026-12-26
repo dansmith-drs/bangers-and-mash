@@ -7,8 +7,9 @@ export interface TouringIndexListProps {
   venues: Venue[];
   selectedVenueSlug?: string | null;
   highlightedVenueSlug?: string | null;
-  onHighlightVenue?: (slug: string | null) => void;
-  onSelectVenue?: (venue: Venue) => void;
+  onHighlightVenue?: (slug: string) => void;
+  onClearHighlightVenue?: (slug: string) => void;
+  onSelectVenue?: (venue: Venue, trigger: HTMLElement) => void;
 }
 
 export function TouringIndexList({
@@ -16,6 +17,7 @@ export function TouringIndexList({
   selectedVenueSlug = null,
   highlightedVenueSlug = null,
   onHighlightVenue,
+  onClearHighlightVenue,
   onSelectVenue,
 }: TouringIndexListProps) {
   return (
@@ -32,11 +34,11 @@ export function TouringIndexList({
               data-highlighted={isHighlighted ? 'true' : 'false'}
               data-selected={isSelected ? 'true' : 'false'}
               aria-current={isSelected ? 'true' : undefined}
-              onClick={() => onSelectVenue?.(venue)}
+              onClick={(event) => onSelectVenue?.(venue, event.currentTarget)}
               onMouseEnter={() => onHighlightVenue?.(venue.slug)}
-              onMouseLeave={() => onHighlightVenue?.(null)}
+              onMouseLeave={() => onClearHighlightVenue?.(venue.slug)}
               onFocus={() => onHighlightVenue?.(venue.slug)}
-              onBlur={() => onHighlightVenue?.(null)}
+              onBlur={() => onClearHighlightVenue?.(venue.slug)}
               className={`flex w-full cursor-pointer items-center justify-between gap-3 border-l-4 py-3.5 pr-4 text-left transition-[scale,background-color,border-color] duration-150 ease-out focus-visible:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass-500 enabled:active:scale-[0.96] ${
                 isSelected
                   ? 'border-l-enamel-800 bg-brass-50 pl-3'

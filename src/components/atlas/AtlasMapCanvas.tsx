@@ -20,8 +20,9 @@ export interface AtlasMapCanvasProps {
   selectedVenue?: Venue | null;
   highlightedVenueSlug?: string | null;
   isDesktopRailOpen?: boolean;
-  onHighlightVenue?: (slug: string | null) => void;
-  onSelectVenue?: (venue: Venue) => void;
+  onHighlightVenue?: (slug: string) => void;
+  onClearHighlightVenue?: (slug: string) => void;
+  onSelectVenue?: (venue: Venue, trigger: HTMLElement) => void;
 }
 
 interface MountedMarker {
@@ -47,6 +48,7 @@ export function AtlasMapCanvas({
   highlightedVenueSlug = null,
   isDesktopRailOpen = true,
   onHighlightVenue,
+  onClearHighlightVenue,
   onSelectVenue,
 }: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -218,6 +220,7 @@ export function AtlasMapCanvas({
             isHighlighted={highlightedVenueSlug === venue.slug}
             isSelected={selectedVenue?.slug === venue.slug}
             onHighlight={onHighlightVenue}
+            onClearHighlight={onClearHighlightVenue}
             onSelect={onSelectVenue}
           />,
           element,

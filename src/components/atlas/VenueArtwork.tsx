@@ -38,7 +38,7 @@ export function VenueArtwork({ venue }: VenueArtworkProps) {
   return (
     <div
       role="img"
-      aria-label={`Illustrated pub sign for ${venue.name}`}
+      aria-label={`Illustrated venue sign for ${venue.name}`}
       className="relative flex aspect-[16/10] w-full flex-col items-center justify-center overflow-hidden border-b border-atlas-border bg-enamel-900 px-6 py-5 text-center text-atlas-surface"
     >
       <svg

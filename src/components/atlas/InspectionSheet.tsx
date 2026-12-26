@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
+import { formatReviewDate, getSafeWebsiteUrl } from '@/domain/review-format';
 import type { CriteriaKey, Venue } from '@/domain/types';
 import { formatScore, getPlaqueTierClasses } from './rating-tier';
 import { VenueArtwork } from './VenueArtwork';
@@ -26,49 +27,11 @@ const CRITERIA_ITEMS: ReadonlyArray<{ key: CriteriaKey; label: string }> = [
   { key: 'ambience', label: 'Ambience' },
 ];
 
-const UK_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-export function formatReviewDate(reviewDate: string | null): string {
-  if (!reviewDate) {
-    return 'Date not recorded';
+function isDesktopViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true;
   }
-  const trimmed = reviewDate.trim();
-  if (!trimmed) {
-    return 'Date not recorded';
-  }
-
-  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (isoMatch) {
-    const year = Number(isoMatch[1]);
-    const month = Number(isoMatch[2]) - 1;
-    const day = Number(isoMatch[3]);
-    const date = new Date(Date.UTC(year, month, day));
-    if (!Number.isNaN(date.getTime())) {
-      return UK_DATE_FORMATTER.format(date);
-    }
-  }
-
-  return trimmed;
-}
-
-function getSafeWebsiteUrl(websiteUrl: string | null): string | null {
-  if (!websiteUrl) {
-    return null;
-  }
-  try {
-    const parsed = new URL(websiteUrl);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return window.matchMedia('(min-width: 768px)').matches;
 }
 
 export function InspectionSheet({
@@ -79,6 +42,7 @@ export function InspectionSheet({
   const headingId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
+  const isDesktop = isDesktopViewport();
 
   useEffect(() => {
     closeButtonRef.current?.focus();
@@ -108,7 +72,11 @@ export function InspectionSheet({
       aria-modal="false"
       aria-labelledby={headingId}
       initial={
-        prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 36, y: 0 }
+        prefersReducedMotion
+          ? { opacity: 0 }
+          : isDesktop
+            ? { opacity: 0, x: 36, y: 0 }
+            : { opacity: 0, x: 0, y: 36 }
       }
       animate={{
         opacity: 1,
@@ -118,7 +86,8 @@ export function InspectionSheet({
       }}
       exit={{
         opacity: 0,
-        x: prefersReducedMotion ? 0 : 16,
+        x: prefersReducedMotion ? 0 : isDesktop ? 16 : 0,
+        y: prefersReducedMotion ? 0 : isDesktop ? 0 : 16,
         transition: {
           duration: prefersReducedMotion ? 0.1 : 0.15,
           ease: 'easeOut',

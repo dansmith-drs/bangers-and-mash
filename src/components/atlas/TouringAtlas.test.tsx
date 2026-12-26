@@ -256,7 +256,7 @@ describe('TouringAtlas', () => {
     // Bespoke illustrated fallback when mainImageUrl is missing
     expect(
       within(sheet).getByRole('img', {
-        name: /illustrated pub sign for the stag & huntsman/i,
+        name: /illustrated venue sign for the stag & huntsman/i,
       })
     ).toBeInTheDocument();
   });
@@ -297,7 +297,7 @@ describe('TouringAtlas', () => {
 
     expect(
       within(sheet).getByRole('img', {
-        name: /illustrated pub sign for the king’s arms/i,
+        name: /illustrated venue sign for the king’s arms/i,
       })
     ).toBeInTheDocument();
   });
@@ -352,5 +352,82 @@ describe('TouringAtlas', () => {
         screen.queryByRole('dialog', { name: /the polecat inn/i })
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('switches venues directly in a single dialog, preserves focus return, and prevents highlight-clearing races', async () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    const stagButton = within(desktopRail).getByRole('button', {
+      name: /the stag & huntsman/i,
+    });
+    const crownButton = within(desktopRail).getByRole('button', {
+      name: /the crown/i,
+    });
+    const crownPlaque = within(mapRegion).getByRole('button', {
+      name: /the crown, rated 8\.7 out of 10, ranked #2/i,
+    });
+
+    // Blurring Venue A after hovering Venue B does not wipe out Venue B's highlight
+    fireEvent.focus(stagButton);
+    fireEvent.mouseEnter(crownButton);
+    fireEvent.blur(stagButton);
+    expect(crownPlaque).toHaveAttribute('data-highlighted', 'true');
+
+    // Switching directly from Venue A to Venue B keeps a single dialog and returns focus to Venue B's trigger
+    fireEvent.click(stagButton);
+    fireEvent.click(crownButton);
+
+    const dialogs = screen.getAllByRole('dialog');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]).toHaveAccessibleName(/the crown/i);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(crownButton);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('formats UK slash dates and does not silently roll over invalid calendar dates', () => {
+    const customVenues = venues.map((venue, index) => {
+      if (index === 0) {
+        return {
+          ...venue,
+          review: { ...venue.review, reviewDate: '14/02/2025' },
+        };
+      }
+      if (index === 1) {
+        return {
+          ...venue,
+          review: { ...venue.review, reviewDate: '2025-02-31' },
+        };
+      }
+      return venue;
+    });
+
+    render(<TouringAtlas venues={customVenues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+    expect(screen.getByText('14 February 2025')).toBeInTheDocument();
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', {
+        name: /the crown/i,
+      })
+    );
+    expect(screen.getByText('2025-02-31')).toBeInTheDocument();
   });
 });

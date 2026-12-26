@@ -43,30 +43,49 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const prefersReducedMotion = useReducedMotion();
   const mobileSheetDragControls = useDragControls();
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const desktopRailToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobileSheetToggleRef = useRef<HTMLButtonElement | null>(null);
 
   const selectedVenue =
     selectedVenueSlug !== null
       ? (venues.find((venue) => venue.slug === selectedVenueSlug) ?? null)
       : null;
 
-  const handleSelectVenue = useCallback((venue: Venue) => {
-    if (
-      typeof document !== 'undefined' &&
-      document.activeElement instanceof HTMLElement
-    ) {
-      lastTriggerRef.current = document.activeElement;
-    }
-    setSelectedVenueSlug(venue.slug);
-    setIsMobileSheetOpen(false);
+  const handleHighlightVenue = useCallback((slug: string) => {
+    setHighlightedVenueSlug(slug);
   }, []);
+
+  const handleClearHighlightVenue = useCallback((slug: string) => {
+    setHighlightedVenueSlug((current) => (current === slug ? null : current));
+  }, []);
+
+  const handleSelectVenue = useCallback(
+    (venue: Venue, trigger: HTMLElement) => {
+      lastTriggerRef.current = trigger;
+      setSelectedVenueSlug(venue.slug);
+      setIsMobileSheetOpen(false);
+    },
+    []
+  );
 
   const handleCloseInspectionSheet = useCallback(() => {
     setSelectedVenueSlug(null);
     const trigger = lastTriggerRef.current;
     lastTriggerRef.current = null;
-    if (trigger && trigger.isConnected) {
+
+    if (trigger && trigger.isConnected && !trigger.closest('[inert]')) {
       trigger.focus();
+      return;
     }
+
+    const isDesktop =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches;
+    const fallback = isDesktop
+      ? desktopRailToggleRef.current
+      : mobileSheetToggleRef.current;
+    fallback?.focus();
   }, []);
 
   const venueCountLabel = `${venues.length} ${
@@ -93,7 +112,8 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           selectedVenue={selectedVenue}
           highlightedVenueSlug={highlightedVenueSlug}
           isDesktopRailOpen={isDesktopRailOpen}
-          onHighlightVenue={setHighlightedVenueSlug}
+          onHighlightVenue={handleHighlightVenue}
+          onClearHighlightVenue={handleClearHighlightVenue}
           onSelectVenue={handleSelectVenue}
         />
       </div>
@@ -105,6 +125,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           <div className="hidden items-center justify-between border-t border-enamel-800 bg-enamel-950/95 px-4 py-2 text-xs text-enamel-100 md:flex">
             <span className="font-medium">{venueCountLabel}</span>
             <button
+              ref={desktopRailToggleRef}
               type="button"
               onClick={() => setIsDesktopRailOpen((open) => !open)}
               aria-expanded={isDesktopRailOpen}
@@ -147,7 +168,8 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
               venues={venues}
               selectedVenueSlug={selectedVenueSlug}
               highlightedVenueSlug={highlightedVenueSlug}
-              onHighlightVenue={setHighlightedVenueSlug}
+              onHighlightVenue={handleHighlightVenue}
+              onClearHighlightVenue={handleClearHighlightVenue}
               onSelectVenue={handleSelectVenue}
             />
           </div>
@@ -188,6 +210,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             className="mb-2 h-1 w-10 rounded-full bg-umber-400/50"
           />
           <button
+            ref={mobileSheetToggleRef}
             type="button"
             onClick={() => setIsMobileSheetOpen((open) => !open)}
             aria-expanded={isMobileSheetOpen}
@@ -216,7 +239,8 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             venues={venues}
             selectedVenueSlug={selectedVenueSlug}
             highlightedVenueSlug={highlightedVenueSlug}
-            onHighlightVenue={setHighlightedVenueSlug}
+            onHighlightVenue={handleHighlightVenue}
+            onClearHighlightVenue={handleClearHighlightVenue}
             onSelectVenue={handleSelectVenue}
           />
         </div>
@@ -225,7 +249,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
       <AnimatePresence>
         {selectedVenue ? (
           <InspectionSheet
-            key={selectedVenue.slug}
+            key="inspection-sheet"
             venue={selectedVenue}
             totalVenues={venues.length}
             onClose={handleCloseInspectionSheet}

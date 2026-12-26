@@ -13,8 +13,9 @@ export interface VenuePlaqueProps {
   displayScore?: number | null;
   isHighlighted?: boolean;
   isSelected?: boolean;
-  onHighlight?: (slug: string | null) => void;
-  onSelect?: (venue: Venue) => void;
+  onHighlight?: (slug: string) => void;
+  onClearHighlight?: (slug: string) => void;
+  onSelect?: (venue: Venue, trigger: HTMLElement) => void;
 }
 
 export function VenuePlaque({
@@ -23,6 +24,7 @@ export function VenuePlaque({
   isHighlighted = false,
   isSelected = false,
   onHighlight,
+  onClearHighlight,
   onSelect,
 }: VenuePlaqueProps) {
   const tier = getRatingTier(displayScore);
@@ -36,11 +38,11 @@ export function VenuePlaque({
       data-highlighted={isHighlighted ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
       aria-pressed={isSelected}
-      onClick={() => onSelect?.(venue)}
+      onClick={(event) => onSelect?.(venue, event.currentTarget)}
       onMouseEnter={() => onHighlight?.(venue.slug)}
-      onMouseLeave={() => onHighlight?.(null)}
+      onMouseLeave={() => onClearHighlight?.(venue.slug)}
       onFocus={() => onHighlight?.(venue.slug)}
-      onBlur={() => onHighlight?.(null)}
+      onBlur={() => onClearHighlight?.(venue.slug)}
       aria-label={`${venue.name}, rated ${formattedScore} out of 10, ranked #${venue.rank}`}
       className={`group relative inline-flex cursor-pointer flex-col items-center transition-[scale] duration-150 ease-out focus-visible:outline-none enabled:active:scale-[0.96] ${
         isActive ? 'motion-safe:scale-110' : ''
