@@ -59,6 +59,10 @@ typings/
 /playwright-report/
 /test-results/
 
+# Local agent skills & scratch issue files
+.agents/
+.scratch/
+
 # Next.js files
 .next/
 out/
