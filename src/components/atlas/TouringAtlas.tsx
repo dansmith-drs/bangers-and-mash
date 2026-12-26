@@ -1,0 +1,144 @@
+'use client';
+
+import { motion, type PanInfo, useReducedMotion } from 'motion/react';
+import { useState } from 'react';
+import type { Venue } from '@/domain/types';
+import { AtlasMapCanvas } from './AtlasMapCanvas';
+import { SocietyMasthead } from './SocietyMasthead';
+import { TouringIndexList } from './TouringIndexList';
+
+export interface TouringAtlasProps {
+  venues: Venue[];
+  source: 'google-sheets' | 'fixture';
+}
+
+const SHEET_SPRING = {
+  type: 'spring' as const,
+  duration: 0.45,
+  bounce: 0,
+};
+
+const DRAG_COMMIT_THRESHOLD_PX = 64;
+
+export function TouringAtlas({ venues, source }: TouringAtlasProps) {
+  const [isDesktopRailOpen, setIsDesktopRailOpen] = useState(true);
+  const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  const venueCountLabel = `${venues.length} ${
+    venues.length === 1 ? 'Venue' : 'Venues'
+  } recorded`;
+
+  const handleMobileDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (info.offset.y < -DRAG_COMMIT_THRESHOLD_PX) {
+      setIsMobileSheetOpen(true);
+    } else if (info.offset.y > DRAG_COMMIT_THRESHOLD_PX) {
+      setIsMobileSheetOpen(false);
+    }
+  };
+
+  return (
+    <main className="relative h-dvh w-full overflow-hidden bg-atlas-land">
+      {/* Full-bleed MapLibre GL touring map */}
+      <div className="absolute inset-0">
+        <AtlasMapCanvas venues={venues} />
+      </div>
+
+      {/* Single society masthead + desktop collapsible Touring Index rail */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col gap-2 md:inset-y-4 md:left-4 md:right-auto md:w-96">
+        <div className="pointer-events-auto overflow-hidden rounded-lg border border-brass-500/60 shadow-lg">
+          <SocietyMasthead />
+          <div className="hidden items-center justify-between border-t border-enamel-800 bg-enamel-950/95 px-4 py-2 text-xs text-enamel-100 md:flex">
+            <span className="font-medium">{venueCountLabel}</span>
+            <button
+              type="button"
+              onClick={() => setIsDesktopRailOpen((open) => !open)}
+              aria-expanded={isDesktopRailOpen}
+              aria-label={
+                isDesktopRailOpen
+                  ? 'Collapse Touring Index'
+                  : 'Expand Touring Index'
+              }
+              className="cursor-pointer rounded border border-brass-500/60 bg-enamel-800 px-2.5 py-1 text-xs font-semibold text-atlas-surface transition-[transform,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 enabled:active:scale-[0.96]"
+            >
+              {isDesktopRailOpen ? 'Hide index' : 'Show index'}
+            </button>
+          </div>
+        </div>
+
+        <motion.aside
+          aria-label="Touring Index"
+          initial={false}
+          animate={{
+            x: isDesktopRailOpen ? 0 : -416,
+            opacity: isDesktopRailOpen ? 1 : 0,
+          }}
+          transition={
+            prefersReducedMotion ? { duration: 0.15 } : SHEET_SPRING
+          }
+          className={`hidden min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-atlas-border bg-atlas-surface shadow-xl md:flex ${
+            isDesktopRailOpen ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          {source === 'fixture' ? (
+            <div className="border-b border-atlas-border bg-atlas-paper px-4 py-1.5 text-xs text-umber-600">
+              Showing local Buckinghamshire fixture data
+            </div>
+          ) : null}
+
+          <div className="flex-1 overflow-y-auto">
+            <TouringIndexList venues={venues} />
+          </div>
+        </motion.aside>
+      </div>
+
+      {/* Mobile expandable/draggable bottom sheet */}
+      <motion.section
+        aria-label="Mobile Touring Index"
+        drag={prefersReducedMotion ? false : 'y'}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={0.05}
+        dragMomentum={false}
+        onDragEnd={handleMobileDragEnd}
+        initial={false}
+        animate={{
+          y: isMobileSheetOpen ? '0%' : 'calc(100% - 4.25rem)',
+        }}
+        transition={prefersReducedMotion ? { duration: 0.15 } : SHEET_SPRING}
+        className="absolute inset-x-0 bottom-0 z-20 flex h-[72dvh] flex-col rounded-t-2xl border-t border-atlas-border bg-atlas-surface shadow-2xl md:hidden"
+      >
+        <div className="flex shrink-0 flex-col items-center border-b border-atlas-border px-4 pb-2.5 pt-2">
+          <span
+            aria-hidden="true"
+            className="mb-2 h-1 w-10 rounded-full bg-umber-400/50"
+          />
+          <button
+            type="button"
+            onClick={() => setIsMobileSheetOpen((open) => !open)}
+            aria-expanded={isMobileSheetOpen}
+            aria-label={
+              isMobileSheetOpen
+                ? 'Collapse Touring Index sheet'
+                : 'Expand Touring Index sheet'
+            }
+            className="flex w-full cursor-pointer items-center justify-between rounded-md px-1 py-1 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
+          >
+            <span className="font-display text-sm font-semibold text-umber-900">
+              Touring Index
+            </span>
+            <span className="text-xs font-medium text-enamel-700">
+              {venueCountLabel} · {isMobileSheetOpen ? 'Close' : 'Open'}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          <TouringIndexList venues={venues} />
+        </div>
+      </motion.section>
+    </main>
+  );
+}

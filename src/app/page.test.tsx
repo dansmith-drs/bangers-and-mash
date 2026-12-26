@@ -1,13 +1,16 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMapLibreMock } from '@/test/maplibre-stub';
 import HomePage from './page';
+
+vi.mock('maplibre-gl', () => createMapLibreMock());
 
 describe('HomePage (/)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('renders the ranked list of venues from the spreadsheet data layer with tie-aware competition ranks', async () => {
+  it('renders the map-first touring atlas and ranked venues from the spreadsheet data layer', async () => {
     vi.stubEnv('GOOGLE_SHEETS_ID', '');
     vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
 
@@ -17,8 +20,16 @@ describe('HomePage (/)', () => {
     expect(
       screen.getByRole('heading', { name: /bangers and mash/i })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: /buckinghamshire touring map/i })
+    ).toBeInTheDocument();
 
-    const list = screen.getByRole('list', { name: /ranked venues/i });
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const list = within(desktopRail).getByRole('list', {
+      name: /ranked venues/i,
+    });
     const items = within(list).getAllByRole('listitem');
 
     expect(items.length).toBeGreaterThanOrEqual(6);
