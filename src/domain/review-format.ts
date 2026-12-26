@@ -1,3 +1,15 @@
+import type { CriteriaKey } from './types';
+
+export const CRITERIA_ITEMS: ReadonlyArray<{
+  key: CriteriaKey;
+  label: string;
+}> = [
+  { key: 'fare', label: 'Fare' },
+  { key: 'service', label: 'Service' },
+  { key: 'parking', label: 'Parking' },
+  { key: 'ambience', label: 'Ambience' },
+];
+
 const UK_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'long',
@@ -80,14 +92,14 @@ export function formatReviewDate(reviewDate: string | null): string {
 }
 
 /**
- * Validates that a venue website URL uses `http:` or `https:` and returns the normalized URL.
+ * Validates that a URL uses `http:` or `https:` and returns the normalized URL.
  */
-export function getSafeWebsiteUrl(websiteUrl: string | null): string | null {
-  if (!websiteUrl) {
+export function getSafeHttpUrl(url: string | null): string | null {
+  if (!url) {
     return null;
   }
   try {
-    const parsed = new URL(websiteUrl);
+    const parsed = new URL(url);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString();
     }
@@ -95,4 +107,11 @@ export function getSafeWebsiteUrl(websiteUrl: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Validates that a venue website URL uses `http:` or `https:` and returns the normalized URL.
+ */
+export function getSafeWebsiteUrl(websiteUrl: string | null): string | null {
+  return getSafeHttpUrl(websiteUrl);
 }

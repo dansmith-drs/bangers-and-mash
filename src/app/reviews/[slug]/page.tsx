@@ -7,8 +7,12 @@ import {
 } from '@/components/atlas/rating-tier';
 import { VenueArtwork } from '@/components/atlas/VenueArtwork';
 import { getVenues } from '@/data/sheets-gateway';
-import { formatReviewDate, getSafeWebsiteUrl } from '@/domain/review-format';
-import type { CriteriaKey, Venue } from '@/domain/types';
+import {
+  CRITERIA_ITEMS,
+  formatReviewDate,
+  getSafeHttpUrl,
+} from '@/domain/review-format';
+import type { Venue } from '@/domain/types';
 
 export const revalidate = 300;
 
@@ -16,12 +20,15 @@ interface ReviewPageProps {
   params: Promise<{ slug: string }>;
 }
 
-const CRITERIA_ITEMS: ReadonlyArray<{ key: CriteriaKey; label: string }> = [
-  { key: 'fare', label: 'Fare' },
-  { key: 'service', label: 'Service' },
-  { key: 'parking', label: 'Parking' },
-  { key: 'ambience', label: 'Ambience' },
-];
+async function getVenueForSlug(
+  slug: string
+): Promise<{ venue: Venue | undefined; totalVenues: number }> {
+  const { venues } = await getVenues();
+  return {
+    venue: venues.find((entry) => entry.slug === slug),
+    totalVenues: venues.length,
+  };
+}
 
 function buildReviewDescription(venue: Venue, totalVenues: number): string {
   const formattedOverall = formatScore(venue.review.overallRating);
@@ -38,8 +45,7 @@ export async function generateMetadata({
   params,
 }: ReviewPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const { venues } = await getVenues();
-  const venue = venues.find((entry) => entry.slug === slug);
+  const { venue, totalVenues } = await getVenueForSlug(slug);
 
   if (!venue) {
     return {
@@ -54,8 +60,8 @@ export async function generateMetadata({
   }
 
   const title = `${venue.name} — Bangers and Mash`;
-  const description = buildReviewDescription(venue, venues.length);
-  const safeImageUrl = getSafeWebsiteUrl(venue.mainImageUrl);
+  const description = buildReviewDescription(venue, totalVenues);
+  const safeImageUrl = getSafeHttpUrl(venue.mainImageUrl);
 
   return {
     title,
@@ -82,17 +88,15 @@ export async function generateMetadata({
 
 export default async function ReviewPage({ params }: ReviewPageProps) {
   const { slug } = await params;
-  const { venues } = await getVenues();
-  const venue = venues.find((entry) => entry.slug === slug);
+  const { venue, totalVenues } = await getVenueForSlug(slug);
 
   if (!venue) {
     notFound();
   }
 
-  const totalVenues = venues.length;
   const formattedOverall = formatScore(venue.review.overallRating);
   const formattedDate = formatReviewDate(venue.review.reviewDate);
-  const safeWebsiteUrl = getSafeWebsiteUrl(venue.websiteUrl);
+  const safeWebsiteUrl = getSafeHttpUrl(venue.websiteUrl);
 
   return (
     <div className="flex min-h-screen flex-col bg-atlas-paper text-umber-800">

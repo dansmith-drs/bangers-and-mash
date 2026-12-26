@@ -28,7 +28,7 @@ export default function NotFound() {
           <p className="mx-auto mt-3 max-w-lg text-base leading-relaxed text-umber-600">
             Kevin and Roger have inspected many a Chilterns taproom, yet this
             particular address does not appear in the touring record. Perhaps
-            the pub changed its name, or the signpost pointed the wrong way.
+            the venue changed its name, or the signpost pointed the wrong way.
           </p>
 
           <div className="mt-8">

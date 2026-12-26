@@ -3,8 +3,12 @@
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
-import { formatReviewDate, getSafeWebsiteUrl } from '@/domain/review-format';
-import type { CriteriaKey, Venue } from '@/domain/types';
+import {
+  CRITERIA_ITEMS,
+  formatReviewDate,
+  getSafeWebsiteUrl,
+} from '@/domain/review-format';
+import type { Venue } from '@/domain/types';
 import { formatScore, getPlaqueTierClasses } from './rating-tier';
 import { VenueArtwork } from './VenueArtwork';
 
@@ -19,13 +23,6 @@ const SHEET_SPRING = {
   duration: 0.45,
   bounce: 0,
 };
-
-const CRITERIA_ITEMS: ReadonlyArray<{ key: CriteriaKey; label: string }> = [
-  { key: 'fare', label: 'Fare' },
-  { key: 'service', label: 'Service' },
-  { key: 'parking', label: 'Parking' },
-  { key: 'ambience', label: 'Ambience' },
-];
 
 function isDesktopViewport(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

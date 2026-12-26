@@ -16,7 +16,27 @@ const sourceSans = Source_Sans_3({
   display: 'swap',
 });
 
+function resolveMetadataBase(): URL {
+  const configuredUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined) ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
+
+  if (configuredUrl) {
+    try {
+      return new URL(configuredUrl);
+    } catch {
+      // Fall back to localhost when an invalid URL is configured
+    }
+  }
+
+  return new URL('http://localhost:3000');
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: 'Bangers and Mash — Buckinghamshire Touring Record',
   description:
     'A tradition to be preserved. Kevin and Roger’s touring record of bangers and mash across Buckinghamshire and the surrounding counties.',

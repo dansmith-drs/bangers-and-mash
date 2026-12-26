@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { notFoundMock } = vi.hoisted(() => ({
   notFoundMock: vi.fn(() => {
@@ -18,15 +18,17 @@ import ReviewPage, {
 } from './page';
 
 describe('ReviewPage (/reviews/[slug])', () => {
+  beforeEach(() => {
+    vi.stubEnv('GOOGLE_SHEETS_ID', '');
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     notFoundMock.mockClear();
   });
 
   it('exports ISR revalidation matching the 300s data layer and static params for all venues', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_ID', '');
-    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
-
     expect(revalidate).toBe(300);
 
     const params = await generateStaticParams();
@@ -36,9 +38,6 @@ describe('ReviewPage (/reviews/[slug])', () => {
   });
 
   it('renders the full review details, criteria scores, verbatim paragraphs, and return link to the atlas', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_ID', '');
-    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
-
     const element = await ReviewPage({
       params: Promise.resolve({ slug: 'the-stag-and-huntsman' }),
     });
@@ -109,9 +108,6 @@ describe('ReviewPage (/reviews/[slug])', () => {
   });
 
   it('generates accurate per-venue title, description, and Open Graph metadata', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_ID', '');
-    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
-
     const metadata = await generateMetadata({
       params: Promise.resolve({ slug: 'the-stag-and-huntsman' }),
     });
@@ -130,9 +126,6 @@ describe('ReviewPage (/reviews/[slug])', () => {
   });
 
   it('triggers Next.js 404 handling for unknown slugs without throwing unexpected errors', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_ID', '');
-    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
-
     await expect(
       ReviewPage({
         params: Promise.resolve({ slug: 'the-nonexistent-duck' }),
@@ -148,9 +141,6 @@ describe('ReviewPage (/reviews/[slug])', () => {
   });
 
   it('handles missing criteria scores, website URLs, and photos gracefully without crashing', async () => {
-    vi.stubEnv('GOOGLE_SHEETS_ID', '');
-    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
-
     const element = await ReviewPage({
       params: Promise.resolve({ slug: 'the-kings-arms' }),
     });
