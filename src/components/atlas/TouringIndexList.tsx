@@ -2,11 +2,15 @@
 
 import type { Venue } from '@/domain/types';
 import {
-  getActivePlaqueLens,
-  getVenueLensScore,
+  getActiveVenueLens,
+  getVenueScoreForLens,
   type VenueSortMode,
 } from '@/domain/venue-query';
-import { formatScore, getPlaqueTierClasses } from './rating-tier';
+import {
+  formatLensScorePhrase,
+  formatScore,
+  getPlaqueTierClasses,
+} from './rating-tier';
 
 export interface TouringIndexListProps {
   venues: Venue[];
@@ -31,7 +35,7 @@ export function TouringIndexList({
   onSelectVenue,
   onResetSearch,
 }: TouringIndexListProps) {
-  const activeLens = getActivePlaqueLens(sortMode);
+  const activeLens = getActiveVenueLens(sortMode);
   const trimmedQuery = searchQuery.trim();
 
   if (venues.length === 0) {
@@ -63,16 +67,15 @@ export function TouringIndexList({
   return (
     <ol aria-label="Ranked venues" className="divide-y divide-atlas-border">
       {venues.map((venue) => {
-        const displayScore = getVenueLensScore(venue, sortMode);
+        const displayScore = getVenueScoreForLens(venue, activeLens);
         const formattedScore = formatScore(displayScore);
         const isSelected = selectedVenueSlug === venue.slug;
         const isHighlighted = highlightedVenueSlug === venue.slug;
-
-        const scoreAriaLabel = activeLens.isCriterion
-          ? displayScore !== null
-            ? `${activeLens.label} score ${formattedScore} out of 10`
-            : `${activeLens.label} score not recorded`
-          : `Overall rating ${formattedScore} out of 10`;
+        const scoreAriaLabel = formatLensScorePhrase(
+          activeLens,
+          displayScore,
+          'Overall rating'
+        );
 
         return (
           <li key={venue.slug}>

@@ -1,6 +1,7 @@
 'use client';
 
 import { motion, useReducedMotion } from 'motion/react';
+import type { RefObject } from 'react';
 import {
   VENUE_SORT_OPTIONS,
   type VenueSortMode,
@@ -10,8 +11,10 @@ export interface TouringIndexControlsProps {
   surfaceId: 'desktop' | 'mobile';
   searchQuery: string;
   sortMode: VenueSortMode;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
   onSearchChange: (query: string) => void;
   onSortChange: (mode: VenueSortMode) => void;
+  onClearSearch?: () => void;
 }
 
 const SORT_INDICATOR_SPRING = {
@@ -31,8 +34,10 @@ export function TouringIndexControls({
   surfaceId,
   searchQuery,
   sortMode,
+  searchInputRef,
   onSearchChange,
   onSortChange,
+  onClearSearch,
 }: TouringIndexControlsProps) {
   const prefersReducedMotion = useReducedMotion();
   const indicatorLayoutId = `${surfaceId}-sort-indicator`;
@@ -76,6 +81,7 @@ export function TouringIndexControls({
           Search Venues by name
         </label>
         <input
+          ref={searchInputRef}
           id={searchInputId}
           type="search"
           value={searchQuery}
@@ -88,7 +94,14 @@ export function TouringIndexControls({
         {searchQuery.length > 0 ? (
           <button
             type="button"
-            onClick={() => onSearchChange('')}
+            onClick={() => {
+              if (onClearSearch) {
+                onClearSearch();
+              } else {
+                onSearchChange('');
+                searchInputRef?.current?.focus();
+              }
+            }}
             aria-label="Clear search"
             className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded px-2 py-0.5 text-xs font-semibold text-enamel-800 transition-[scale,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
           >

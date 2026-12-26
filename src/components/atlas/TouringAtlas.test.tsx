@@ -507,6 +507,7 @@ describe('TouringAtlas', () => {
     fireEvent.click(resetButton);
 
     expect(searchInput).toHaveValue('');
+    expect(document.activeElement).toBe(searchInput);
     const list = within(desktopRail).getByRole('list', {
       name: /ranked venues/i,
     });
@@ -639,14 +640,20 @@ describe('TouringAtlas', () => {
 
     expect(screen.getByText('1 of 7 Venues')).toBeInTheDocument();
 
-    // Clearing search via inline button restores all venues while keeping Best Parking active
+    // Clearing search via inline button restores all venues, returns focus to searchbox, and keeps Best Parking active
     fireEvent.click(
       within(desktopRail).getByRole('button', { name: /^clear search$/i })
     );
     expect(searchInput).toHaveValue('');
+    expect(document.activeElement).toBe(searchInput);
     expect(
       within(desktopRail).getByRole('button', { name: /^best parking$/i })
     ).toHaveAttribute('aria-pressed', 'true');
+
+    // Switching sort modes updates plaques in place without unmounting existing marker buttons
+    const polecatPlaqueBefore = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, parking score 9\.0 out of 10, ranked #4/i,
+    });
 
     // Clicking "Overall" inside the map lens status banner reverts plaques to Overall Rating
     const lensStatus = within(mapRegion).getByRole('status');
@@ -656,5 +663,10 @@ describe('TouringAtlas', () => {
     expect(
       within(desktopRail).getByRole('button', { name: /^best rated$/i })
     ).toHaveAttribute('aria-pressed', 'true');
+
+    const polecatPlaqueAfter = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, rated 8\.1 out of 10, ranked #4/i,
+    });
+    expect(polecatPlaqueAfter).toBe(polecatPlaqueBefore);
   });
 });

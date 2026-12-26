@@ -1,8 +1,13 @@
 'use client';
 
 import type { Venue } from '@/domain/types';
-import { getActivePlaqueLens, type VenueLens } from '@/domain/venue-query';
 import {
+  getActiveVenueLens,
+  getVenueScoreForLens,
+  type VenueLens,
+} from '@/domain/venue-query';
+import {
+  formatLensScorePhrase,
   formatScore,
   getPlaqueTailClasses,
   getPlaqueTierClasses,
@@ -11,7 +16,6 @@ import {
 
 export interface VenuePlaqueProps {
   venue: Venue;
-  displayScore?: number | null;
   lens?: VenueLens;
   isHighlighted?: boolean;
   isSelected?: boolean;
@@ -20,11 +24,10 @@ export interface VenuePlaqueProps {
   onSelect?: (venue: Venue, trigger: HTMLElement) => void;
 }
 
-const DEFAULT_LENS = getActivePlaqueLens('overall-desc');
+const DEFAULT_LENS = getActiveVenueLens('overall-desc');
 
 export function VenuePlaque({
   venue,
-  displayScore = venue.review.overallRating,
   lens = DEFAULT_LENS,
   isHighlighted = false,
   isSelected = false,
@@ -32,15 +35,11 @@ export function VenuePlaque({
   onClearHighlight,
   onSelect,
 }: VenuePlaqueProps) {
+  const displayScore = getVenueScoreForLens(venue, lens);
   const tier = getRatingTier(displayScore);
   const formattedScore = formatScore(displayScore);
   const isActive = isHighlighted || isSelected;
-
-  const ariaLabel = lens.isCriterion
-    ? displayScore !== null
-      ? `${venue.name}, ${lens.label} score ${formattedScore} out of 10, ranked #${venue.rank}`
-      : `${venue.name}, ${lens.label} score not recorded, ranked #${venue.rank}`
-    : `${venue.name}, rated ${formattedScore} out of 10, ranked #${venue.rank}`;
+  const ariaLabel = `${venue.name}, ${formatLensScorePhrase(lens, displayScore, 'rated')}, ranked #${venue.rank}`;
 
   return (
     <button

@@ -46,26 +46,26 @@ const OVERALL_LENS: VenueLens = {
   isCriterion: false,
 };
 
-const CRITERIA_LENSES: Record<CriteriaKey, VenueLens> = {
-  fare: {
+const CRITERIA_LENS_BY_SORT_MODE: Partial<Record<VenueSortMode, VenueLens>> = {
+  'fare-desc': {
     key: 'fare',
     label: 'Fare',
     shortLabel: 'Fare',
     isCriterion: true,
   },
-  ambience: {
+  'ambience-desc': {
     key: 'ambience',
     label: 'Ambience',
     shortLabel: 'Amb',
     isCriterion: true,
   },
-  service: {
+  'service-desc': {
     key: 'service',
     label: 'Service',
     shortLabel: 'Svc',
     isCriterion: true,
   },
-  parking: {
+  'parking-desc': {
     key: 'parking',
     label: 'Parking',
     shortLabel: 'Prk',
@@ -73,30 +73,25 @@ const CRITERIA_LENSES: Record<CriteriaKey, VenueLens> = {
   },
 };
 
-export function getActivePlaqueLens(sortMode: VenueSortMode): VenueLens {
-  switch (sortMode) {
-    case 'fare-desc':
-      return CRITERIA_LENSES.fare;
-    case 'ambience-desc':
-      return CRITERIA_LENSES.ambience;
-    case 'service-desc':
-      return CRITERIA_LENSES.service;
-    case 'parking-desc':
-      return CRITERIA_LENSES.parking;
-    default:
-      return OVERALL_LENS;
+export function getActiveVenueLens(sortMode: VenueSortMode): VenueLens {
+  return CRITERIA_LENS_BY_SORT_MODE[sortMode] ?? OVERALL_LENS;
+}
+
+export function getVenueScoreForLens(
+  venue: Venue,
+  lens: VenueLens
+): number | null {
+  if (lens.key === 'overall') {
+    return venue.review.overallRating;
   }
+  return venue.review.criteriaScores[lens.key];
 }
 
 export function getVenueLensScore(
   venue: Venue,
   sortMode: VenueSortMode
 ): number | null {
-  const lens = getActivePlaqueLens(sortMode);
-  if (lens.key === 'overall') {
-    return venue.review.overallRating;
-  }
-  return venue.review.criteriaScores[lens.key];
+  return getVenueScoreForLens(venue, getActiveVenueLens(sortMode));
 }
 
 function compareByNameAsc(a: Venue, b: Venue): number {
@@ -140,6 +135,7 @@ export function filterAndSortVenues(
   options: { query: string; sortMode: VenueSortMode }
 ): Venue[] {
   const normalizedQuery = options.query.trim().toLowerCase();
+  const activeLens = getActiveVenueLens(options.sortMode);
 
   const filtered =
     normalizedQuery.length > 0
@@ -149,6 +145,16 @@ export function filterAndSortVenues(
       : [...venues];
 
   filtered.sort((a, b) => {
+    if (activeLens.isCriterion) {
+      const scoreDiff = compareNullableDesc(
+        getVenueScoreForLens(a, activeLens),
+        getVenueScoreForLens(b, activeLens)
+      );
+      return scoreDiff !== 0
+        ? scoreDiff
+        : compareByOverallDescThenName(a, b);
+    }
+
     switch (options.sortMode) {
       case 'overall-desc':
         return compareByOverallDescThenName(a, b);
@@ -156,19 +162,6 @@ export function filterAndSortVenues(
       case 'overall-asc': {
         const ratingDiff = a.review.overallRating - b.review.overallRating;
         return ratingDiff !== 0 ? ratingDiff : compareByNameAsc(a, b);
-      }
-
-      case 'fare-desc':
-      case 'ambience-desc':
-      case 'service-desc':
-      case 'parking-desc': {
-        const scoreDiff = compareNullableDesc(
-          getVenueLensScore(a, options.sortMode),
-          getVenueLensScore(b, options.sortMode)
-        );
-        return scoreDiff !== 0
-          ? scoreDiff
-          : compareByOverallDescThenName(a, b);
       }
 
       case 'name-asc':
@@ -184,6 +177,9 @@ export function filterAndSortVenues(
         );
         return dateDiff !== 0 ? dateDiff : compareByOverallDescThenName(a, b);
       }
+
+      default:
+        return compareByOverallDescThenName(a, b);
     }
   });
 

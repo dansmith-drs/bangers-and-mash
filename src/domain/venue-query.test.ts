@@ -3,7 +3,7 @@ import { FIXTURE_SHEET_ROWS } from '@/data/fixtures';
 import type { RawSheetRow } from './types';
 import {
   filterAndSortVenues,
-  getActivePlaqueLens,
+  getActiveVenueLens,
   getVenueLensScore,
 } from './venue-query';
 import { parseVenuesFromRows } from './venues';
@@ -165,11 +165,11 @@ describe('filterAndSortVenues', () => {
   });
 });
 
-describe('getActivePlaqueLens and getVenueLensScore', () => {
+describe('getActiveVenueLens and getVenueLensScore', () => {
   const [stag] = parseVenuesFromRows(FIXTURE_SHEET_ROWS);
 
   it('returns the corresponding criteria lens and score when sorted by a criterion', () => {
-    expect(getActivePlaqueLens('parking-desc')).toEqual({
+    expect(getActiveVenueLens('parking-desc')).toEqual({
       key: 'parking',
       label: 'Parking',
       shortLabel: 'Prk',
@@ -177,13 +177,13 @@ describe('getActivePlaqueLens and getVenueLensScore', () => {
     });
     expect(getVenueLensScore(stag, 'parking-desc')).toBe(8.5);
 
-    expect(getActivePlaqueLens('fare-desc').key).toBe('fare');
+    expect(getActiveVenueLens('fare-desc').key).toBe('fare');
     expect(getVenueLensScore(stag, 'fare-desc')).toBe(9.5);
 
-    expect(getActivePlaqueLens('ambience-desc').key).toBe('ambience');
+    expect(getActiveVenueLens('ambience-desc').key).toBe('ambience');
     expect(getVenueLensScore(stag, 'ambience-desc')).toBe(9.5);
 
-    expect(getActivePlaqueLens('service-desc').key).toBe('service');
+    expect(getActiveVenueLens('service-desc').key).toBe('service');
     expect(getVenueLensScore(stag, 'service-desc')).toBe(9.0);
   });
 
@@ -195,7 +195,7 @@ describe('getActivePlaqueLens and getVenueLensScore', () => {
       'name-desc',
       'recent',
     ] as const) {
-      expect(getActivePlaqueLens(sortMode)).toEqual({
+      expect(getActiveVenueLens(sortMode)).toEqual({
         key: 'overall',
         label: 'Overall Rating',
         shortLabel: 'Ovr',

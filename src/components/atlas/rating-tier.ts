@@ -1,3 +1,5 @@
+import type { VenueLens } from '@/domain/venue-query';
+
 export type RatingTier = 'top' | 'mid' | 'low';
 
 export function formatScore(score: number | null): string {
@@ -5,6 +7,20 @@ export function formatScore(score: number | null): string {
     return '—';
   }
   return Number.isInteger(score) ? score.toFixed(1) : String(score);
+}
+
+export function formatLensScorePhrase(
+  lens: VenueLens,
+  score: number | null,
+  overallVerb: 'Overall rating' | 'rated' = 'Overall rating'
+): string {
+  const formattedScore = formatScore(score);
+  if (!lens.isCriterion) {
+    return `${overallVerb} ${formattedScore} out of 10`;
+  }
+  return score !== null
+    ? `${lens.label} score ${formattedScore} out of 10`
+    : `${lens.label} score not recorded`;
 }
 
 export function getRatingTier(score: number | null): RatingTier {

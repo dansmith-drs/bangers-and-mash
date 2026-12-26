@@ -25,6 +25,69 @@ export interface TouringAtlasProps {
   source: VenuesResult['source'];
 }
 
+interface TouringIndexBodyProps {
+  surfaceId: 'desktop' | 'mobile';
+  venues: Venue[];
+  searchQuery: string;
+  sortMode: VenueSortMode;
+  selectedVenueSlug: string | null;
+  highlightedVenueSlug: string | null;
+  onSearchChange: (query: string) => void;
+  onSortChange: (mode: VenueSortMode) => void;
+  onHighlightVenue: (slug: string) => void;
+  onClearHighlightVenue: (slug: string) => void;
+  onSelectVenue: (venue: Venue, trigger: HTMLElement) => void;
+}
+
+function TouringIndexBody({
+  surfaceId,
+  venues,
+  searchQuery,
+  sortMode,
+  selectedVenueSlug,
+  highlightedVenueSlug,
+  onSearchChange,
+  onSortChange,
+  onHighlightVenue,
+  onClearHighlightVenue,
+  onSelectVenue,
+}: TouringIndexBodyProps) {
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleResetSearchAndFocus = useCallback(() => {
+    onSearchChange('');
+    searchInputRef.current?.focus();
+  }, [onSearchChange]);
+
+  return (
+    <>
+      <TouringIndexControls
+        surfaceId={surfaceId}
+        searchQuery={searchQuery}
+        sortMode={sortMode}
+        searchInputRef={searchInputRef}
+        onSearchChange={onSearchChange}
+        onSortChange={onSortChange}
+        onClearSearch={handleResetSearchAndFocus}
+      />
+
+      <div className="flex-1 overflow-y-auto">
+        <TouringIndexList
+          venues={venues}
+          sortMode={sortMode}
+          searchQuery={searchQuery}
+          selectedVenueSlug={selectedVenueSlug}
+          highlightedVenueSlug={highlightedVenueSlug}
+          onHighlightVenue={onHighlightVenue}
+          onClearHighlightVenue={onClearHighlightVenue}
+          onSelectVenue={onSelectVenue}
+          onResetSearch={handleResetSearchAndFocus}
+        />
+      </div>
+    </>
+  );
+}
+
 const SHEET_SPRING = {
   type: 'spring' as const,
   duration: 0.45,
@@ -88,10 +151,6 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
     },
     []
   );
-
-  const handleResetSearch = useCallback(() => {
-    setSearchQuery('');
-  }, []);
 
   const handleResetLens = useCallback(() => {
     setSortMode('overall-desc');
@@ -197,27 +256,19 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             </div>
           ) : null}
 
-          <TouringIndexControls
+          <TouringIndexBody
             surfaceId="desktop"
+            venues={visibleVenues}
             searchQuery={searchQuery}
             sortMode={sortMode}
+            selectedVenueSlug={selectedVenueSlug}
+            highlightedVenueSlug={effectiveHighlightedVenueSlug}
             onSearchChange={setSearchQuery}
             onSortChange={setSortMode}
+            onHighlightVenue={handleHighlightVenue}
+            onClearHighlightVenue={handleClearHighlightVenue}
+            onSelectVenue={handleSelectVenue}
           />
-
-          <div className="flex-1 overflow-y-auto">
-            <TouringIndexList
-              venues={visibleVenues}
-              sortMode={sortMode}
-              searchQuery={searchQuery}
-              selectedVenueSlug={selectedVenueSlug}
-              highlightedVenueSlug={effectiveHighlightedVenueSlug}
-              onHighlightVenue={handleHighlightVenue}
-              onClearHighlightVenue={handleClearHighlightVenue}
-              onSelectVenue={handleSelectVenue}
-              onResetSearch={handleResetSearch}
-            />
-          </div>
         </motion.aside>
       </div>
 
@@ -280,27 +331,19 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           inert={!isMobileSheetOpen}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TouringIndexControls
+          <TouringIndexBody
             surfaceId="mobile"
+            venues={visibleVenues}
             searchQuery={searchQuery}
             sortMode={sortMode}
+            selectedVenueSlug={selectedVenueSlug}
+            highlightedVenueSlug={effectiveHighlightedVenueSlug}
             onSearchChange={setSearchQuery}
             onSortChange={setSortMode}
+            onHighlightVenue={handleHighlightVenue}
+            onClearHighlightVenue={handleClearHighlightVenue}
+            onSelectVenue={handleSelectVenue}
           />
-
-          <div className="flex-1 overflow-y-auto">
-            <TouringIndexList
-              venues={visibleVenues}
-              sortMode={sortMode}
-              searchQuery={searchQuery}
-              selectedVenueSlug={selectedVenueSlug}
-              highlightedVenueSlug={effectiveHighlightedVenueSlug}
-              onHighlightVenue={handleHighlightVenue}
-              onClearHighlightVenue={handleClearHighlightVenue}
-              onSelectVenue={handleSelectVenue}
-              onResetSearch={handleResetSearch}
-            />
-          </div>
         </div>
       </motion.section>
 

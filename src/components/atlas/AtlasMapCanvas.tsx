@@ -4,11 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Venue } from '@/domain/types';
-import {
-  getActivePlaqueLens,
-  getVenueLensScore,
-  type VenueSortMode,
-} from '@/domain/venue-query';
+import { getActiveVenueLens, type VenueSortMode } from '@/domain/venue-query';
 import {
   applyCartographicPalette,
   BUCKINGHAMSHIRE_CENTER,
@@ -37,6 +33,11 @@ interface MountedMarker {
   element: HTMLDivElement;
 }
 
+interface MarkerRecord {
+  marker: maplibregl.Marker;
+  element: HTMLDivElement;
+}
+
 const DESKTOP_RAIL_LEFT_PADDING_PX = 424;
 const DESKTOP_SHEET_RIGHT_PADDING_PX = 448;
 const SELECTED_VENUE_MIN_ZOOM = 12.2;
@@ -62,6 +63,7 @@ export function AtlasMapCanvas({
 }: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const markerRecordsRef = useRef<Map<string, MarkerRecord>>(new Map());
   const hasFittedInitialBoundsRef = useRef(false);
   const [mountedMarkers, setMountedMarkers] = useState<MountedMarker[]>([]);
 
@@ -69,7 +71,7 @@ export function AtlasMapCanvas({
     () => venues.filter(hasCoordinates),
     [venues]
   );
-  const activeLens = useMemo(() => getActivePlaqueLens(sortMode), [sortMode]);
+  const activeLens = useMemo(() => getActiveVenueLens(sortMode), [sortMode]);
 
   // Initialize MapLibre GL once for the canvas lifetime
   useEffect(() => {
@@ -113,36 +115,58 @@ export function AtlasMapCanvas({
 
     mapRef.current = map;
 
+    const markerRecords = markerRecordsRef.current;
+
     return () => {
+      for (const record of markerRecords.values()) {
+        record.marker.remove();
+      }
+      markerRecords.clear();
       mapRef.current = null;
       hasFittedInitialBoundsRef.current = false;
       map.remove();
     };
   }, []);
 
-  // Mount interactive venue plaques onto MapLibre markers and fit bounds once on initial load
+  // Reconcile interactive venue plaques onto MapLibre markers by slug so unchanged markers stay mounted
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
       return;
     }
 
-    const instances: maplibregl.Marker[] = [];
+    const records = markerRecordsRef.current;
+    const nextSlugs = new Set(mappableVenues.map((venue) => venue.slug));
+
+    for (const [slug, record] of records.entries()) {
+      if (!nextSlugs.has(slug)) {
+        record.marker.remove();
+        records.delete(slug);
+      }
+    }
+
     const nextMounted: MountedMarker[] = [];
 
     for (const venue of mappableVenues) {
-      const element = document.createElement('div');
-      element.className = 'venue-plaque-marker';
+      let record = records.get(venue.slug);
+      if (!record) {
+        const element = document.createElement('div');
+        element.className = 'venue-plaque-marker';
 
-      const marker = new maplibregl.Marker({
-        element,
-        anchor: 'bottom',
-      })
-        .setLngLat([venue.longitude, venue.latitude])
-        .addTo(map);
+        const marker = new maplibregl.Marker({
+          element,
+          anchor: 'bottom',
+        })
+          .setLngLat([venue.longitude, venue.latitude])
+          .addTo(map);
 
-      instances.push(marker);
-      nextMounted.push({ venue, element });
+        record = { marker, element };
+        records.set(venue.slug, record);
+      } else {
+        record.marker.setLngLat([venue.longitude, venue.latitude]);
+      }
+
+      nextMounted.push({ venue, element: record.element });
     }
 
     setMountedMarkers(nextMounted);
@@ -168,12 +192,6 @@ export function AtlasMapCanvas({
         });
       }
     }
-
-    return () => {
-      for (const marker of instances) {
-        marker.remove();
-      }
-    };
   }, [mappableVenues]);
 
   // Elevate highlighted or selected plaques above neighbouring markers
@@ -198,7 +216,8 @@ export function AtlasMapCanvas({
 
     const reduceMotion = matchesMediaQuery('(prefers-reduced-motion: reduce)');
     const isDesktop = matchesMediaQuery('(min-width: 768px)');
-    const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : DEFAULT_ZOOM;
+    const currentZoom =
+      typeof map.getZoom === 'function' ? map.getZoom() : DEFAULT_ZOOM;
     const targetZoom = Math.max(currentZoom, SELECTED_VENUE_MIN_ZOOM);
 
     const cameraOptions = {
@@ -244,7 +263,9 @@ export function AtlasMapCanvas({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto absolute right-3 top-24 z-10 flex items-center gap-2 rounded-md border border-brass-500/80 bg-enamel-950/95 px-3 py-1.5 text-xs text-atlas-surface shadow-lg md:right-4 md:top-4"
+          className={`pointer-events-auto absolute right-3 top-28 z-10 flex items-center gap-2 rounded-md border border-brass-500/80 bg-enamel-950/95 px-3 py-1.5 text-xs text-atlas-surface shadow-lg md:top-4 ${
+            selectedVenue ? 'md:right-[27.5rem]' : 'md:right-4'
+          }`}
         >
           <span>
             Map plaques:{' '}
@@ -269,7 +290,6 @@ export function AtlasMapCanvas({
           <VenuePlaque
             key={venue.slug}
             venue={venue}
-            displayScore={getVenueLensScore(venue, sortMode)}
             lens={activeLens}
             isHighlighted={highlightedVenueSlug === venue.slug}
             isSelected={selectedVenue?.slug === venue.slug}
