@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+
+@theme inline {
+  /* British Enamel Pub-Sign — Bottle Green */
+  --color-enamel-950: #0c1b13;
+  --color-enamel-900: #14291e;
+  --color-enamel-800: #1d3b2b;
+  --color-enamel-700: #2a503b;
+  --color-enamel-600: #3d6950;
+  --color-enamel-500: #455c43;
+  --color-enamel-100: #e6efe9;
+
+  /* Mustard-Brass — Top-ranked plaques & gilded lettering */
+  --color-brass-600: #9e7618;
+  --color-brass-500: #c89b2b;
+  --color-brass-400: #dcb44a;
+  --color-brass-200: #f0dfac;
+  --color-brass-50: #fbf6e8;
+
+  /* Gravy-Umber — Primary ink & muted tier accents */
+  --color-umber-900: #24140b;
+  --color-umber-800: #3b2214;
+  --color-umber-600: #634433;
+  --color-umber-400: #947868;
+  --color-umber-200: #d8ccc3;
+
+  /* County Touring Atlas — Cartographic surfaces & borders */
+  --color-atlas-paper: #f5f2eb;
+  --color-atlas-surface: #fcfbf8;
+  --color-atlas-land: #eae6dc;
+  --color-atlas-water: #cad9d8;
+  --color-atlas-woodland: #d7e0d3;
+  --color-atlas-road: #ffffff;
+  --color-atlas-border: #d9d3c7;
+
+  /* Typography */
+  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-atlas-paper);
+    color: var(--color-umber-800);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

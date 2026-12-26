@@ -54,6 +54,12 @@ typings/
 # dotenv environment variable files
 .env*
 
+# Next.js files
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
 # gatsby files
 .cache/
 public
