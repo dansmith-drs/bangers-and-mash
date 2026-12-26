@@ -1,36 +1,84 @@
 'use client';
 
 import type { Venue } from '@/domain/types';
+import {
+  getActivePlaqueLens,
+  getVenueLensScore,
+  type VenueSortMode,
+} from '@/domain/venue-query';
 import { formatScore, getPlaqueTierClasses } from './rating-tier';
 
 export interface TouringIndexListProps {
   venues: Venue[];
+  sortMode?: VenueSortMode;
+  searchQuery?: string;
   selectedVenueSlug?: string | null;
   highlightedVenueSlug?: string | null;
   onHighlightVenue?: (slug: string) => void;
   onClearHighlightVenue?: (slug: string) => void;
   onSelectVenue?: (venue: Venue, trigger: HTMLElement) => void;
+  onResetSearch?: () => void;
 }
 
 export function TouringIndexList({
   venues,
+  sortMode = 'overall-desc',
+  searchQuery = '',
   selectedVenueSlug = null,
   highlightedVenueSlug = null,
   onHighlightVenue,
   onClearHighlightVenue,
   onSelectVenue,
+  onResetSearch,
 }: TouringIndexListProps) {
+  const activeLens = getActivePlaqueLens(sortMode);
+  const trimmedQuery = searchQuery.trim();
+
+  if (venues.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+        <p className="font-display text-base font-semibold text-umber-900">
+          {trimmedQuery.length > 0
+            ? `No Venues match “${trimmedQuery}”`
+            : 'No Venues recorded yet'}
+        </p>
+        <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-umber-600">
+          {trimmedQuery.length > 0
+            ? 'Kevin and Roger have yet to inspect a Venue by that name. Reset your search to return to the full county register.'
+            : 'The county register is presently empty.'}
+        </p>
+        {trimmedQuery.length > 0 && onResetSearch ? (
+          <button
+            type="button"
+            onClick={onResetSearch}
+            className="mt-4 cursor-pointer rounded-md border border-brass-600 bg-enamel-800 px-3.5 py-1.5 text-xs font-semibold text-atlas-surface shadow-xs transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
+          >
+            Reset search
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <ol aria-label="Ranked venues" className="divide-y divide-atlas-border">
       {venues.map((venue) => {
-        const formattedScore = formatScore(venue.review.overallRating);
+        const displayScore = getVenueLensScore(venue, sortMode);
+        const formattedScore = formatScore(displayScore);
         const isSelected = selectedVenueSlug === venue.slug;
         const isHighlighted = highlightedVenueSlug === venue.slug;
+
+        const scoreAriaLabel = activeLens.isCriterion
+          ? displayScore !== null
+            ? `${activeLens.label} score ${formattedScore} out of 10`
+            : `${activeLens.label} score not recorded`
+          : `Overall rating ${formattedScore} out of 10`;
 
         return (
           <li key={venue.slug}>
             <button
               type="button"
+              data-venue-name={venue.name}
               data-highlighted={isHighlighted ? 'true' : 'false'}
               data-selected={isSelected ? 'true' : 'false'}
               aria-current={isSelected ? 'true' : undefined}
@@ -64,12 +112,18 @@ export function TouringIndexList({
               </div>
 
               <span
-                className={`shrink-0 rounded border px-2 py-0.5 tabular-nums text-xs font-bold ${getPlaqueTierClasses(
-                  venue.review.overallRating
+                data-metric={activeLens.key}
+                className={`inline-flex shrink-0 items-baseline gap-1 rounded border px-2 py-0.5 tabular-nums text-xs font-bold ${getPlaqueTierClasses(
+                  displayScore
                 )}`}
-                aria-label={`Overall rating ${formattedScore} out of 10`}
+                aria-label={scoreAriaLabel}
               >
-                {formattedScore}
+                {activeLens.isCriterion ? (
+                  <span aria-hidden="true" className="text-[10px] font-semibold opacity-80">
+                    {activeLens.shortLabel}
+                  </span>
+                ) : null}
+                <span>{formattedScore}</span>
               </span>
             </button>
           </li>

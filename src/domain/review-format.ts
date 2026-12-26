@@ -5,11 +5,11 @@ const UK_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
-function formatValidUtcDate(
+function createValidUtcDate(
   year: number,
   monthIndex: number,
   day: number
-): string | null {
+): Date | null {
   const date = new Date(Date.UTC(year, monthIndex, day));
   if (
     Number.isNaN(date.getTime()) ||
@@ -19,7 +19,46 @@ function formatValidUtcDate(
   ) {
     return null;
   }
-  return UK_DATE_FORMATTER.format(date);
+  return date;
+}
+
+/**
+ * Parses a spreadsheet reviewDate string into a UTC timestamp (milliseconds since epoch).
+ * Supports ISO dates (`YYYY-MM-DD` or ISO timestamps) and UK `DD/MM/YYYY` dates, rejecting
+ * invalid calendar dates (such as `2025-02-31`).
+ */
+export function parseReviewDateTimestamp(
+  reviewDate: string | null
+): number | null {
+  if (!reviewDate) {
+    return null;
+  }
+  const trimmed = reviewDate.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(trimmed);
+  if (isoMatch) {
+    const date = createValidUtcDate(
+      Number(isoMatch[1]),
+      Number(isoMatch[2]) - 1,
+      Number(isoMatch[3])
+    );
+    return date ? date.getTime() : null;
+  }
+
+  const ukSlashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  if (ukSlashMatch) {
+    const date = createValidUtcDate(
+      Number(ukSlashMatch[3]),
+      Number(ukSlashMatch[2]) - 1,
+      Number(ukSlashMatch[1])
+    );
+    return date ? date.getTime() : null;
+  }
+
+  return null;
 }
 
 /**
@@ -36,27 +75,8 @@ export function formatReviewDate(reviewDate: string | null): string {
     return 'Date not recorded';
   }
 
-  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(trimmed);
-  if (isoMatch) {
-    const formatted = formatValidUtcDate(
-      Number(isoMatch[1]),
-      Number(isoMatch[2]) - 1,
-      Number(isoMatch[3])
-    );
-    return formatted ?? trimmed;
-  }
-
-  const ukSlashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-  if (ukSlashMatch) {
-    const formatted = formatValidUtcDate(
-      Number(ukSlashMatch[3]),
-      Number(ukSlashMatch[2]) - 1,
-      Number(ukSlashMatch[1])
-    );
-    return formatted ?? trimmed;
-  }
-
-  return trimmed;
+  const timestamp = parseReviewDateTimestamp(trimmed);
+  return timestamp !== null ? UK_DATE_FORMATTER.format(timestamp) : trimmed;
 }
 
 /**

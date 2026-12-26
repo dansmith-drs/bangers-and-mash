@@ -5,6 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Venue } from '@/domain/types';
 import {
+  getActivePlaqueLens,
+  getVenueLensScore,
+  type VenueSortMode,
+} from '@/domain/venue-query';
+import {
   applyCartographicPalette,
   BUCKINGHAMSHIRE_CENTER,
   computeVenueBounds,
@@ -17,12 +22,14 @@ import { VenuePlaque } from './VenuePlaque';
 
 export interface AtlasMapCanvasProps {
   venues: Venue[];
+  sortMode?: VenueSortMode;
   selectedVenue?: Venue | null;
   highlightedVenueSlug?: string | null;
   isDesktopRailOpen?: boolean;
   onHighlightVenue?: (slug: string) => void;
   onClearHighlightVenue?: (slug: string) => void;
   onSelectVenue?: (venue: Venue, trigger: HTMLElement) => void;
+  onResetLens?: () => void;
 }
 
 interface MountedMarker {
@@ -44,21 +51,25 @@ function matchesMediaQuery(query: string): boolean {
 
 export function AtlasMapCanvas({
   venues,
+  sortMode = 'overall-desc',
   selectedVenue = null,
   highlightedVenueSlug = null,
   isDesktopRailOpen = true,
   onHighlightVenue,
   onClearHighlightVenue,
   onSelectVenue,
+  onResetLens,
 }: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const hasFittedInitialBoundsRef = useRef(false);
   const [mountedMarkers, setMountedMarkers] = useState<MountedMarker[]>([]);
 
   const mappableVenues = useMemo(
     () => venues.filter(hasCoordinates),
     [venues]
   );
+  const activeLens = useMemo(() => getActivePlaqueLens(sortMode), [sortMode]);
 
   // Initialize MapLibre GL once for the canvas lifetime
   useEffect(() => {
@@ -104,11 +115,12 @@ export function AtlasMapCanvas({
 
     return () => {
       mapRef.current = null;
+      hasFittedInitialBoundsRef.current = false;
       map.remove();
     };
   }, []);
 
-  // Mount interactive venue plaques onto MapLibre markers and fit bounds
+  // Mount interactive venue plaques onto MapLibre markers and fit bounds once on initial load
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
@@ -135,23 +147,26 @@ export function AtlasMapCanvas({
 
     setMountedMarkers(nextMounted);
 
-    const bounds = computeVenueBounds(mappableVenues);
-    if (bounds) {
-      const reduceMotion = matchesMediaQuery(
-        '(prefers-reduced-motion: reduce)'
-      );
-      const isDesktop = matchesMediaQuery('(min-width: 768px)');
+    if (!hasFittedInitialBoundsRef.current) {
+      const bounds = computeVenueBounds(mappableVenues);
+      if (bounds) {
+        hasFittedInitialBoundsRef.current = true;
+        const reduceMotion = matchesMediaQuery(
+          '(prefers-reduced-motion: reduce)'
+        );
+        const isDesktop = matchesMediaQuery('(min-width: 768px)');
 
-      map.fitBounds(bounds, {
-        padding: {
-          top: 88,
-          right: 64,
-          bottom: 120,
-          left: isDesktop ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
-        },
-        maxZoom: 11.5,
-        duration: reduceMotion ? 0 : 450,
-      });
+        map.fitBounds(bounds, {
+          padding: {
+            top: 88,
+            right: 64,
+            bottom: 120,
+            left: isDesktop ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
+          },
+          maxZoom: 11.5,
+          duration: reduceMotion ? 0 : 450,
+        });
+      }
     }
 
     return () => {
@@ -224,11 +239,38 @@ export function AtlasMapCanvas({
       className="relative h-full w-full bg-atlas-land"
     >
       <div ref={containerRef} className="h-full w-full" />
+
+      {activeLens.isCriterion ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto absolute right-3 top-24 z-10 flex items-center gap-2 rounded-md border border-brass-500/80 bg-enamel-950/95 px-3 py-1.5 text-xs text-atlas-surface shadow-lg md:right-4 md:top-4"
+        >
+          <span>
+            Map plaques:{' '}
+            <strong className="font-semibold text-brass-400">
+              {activeLens.label} score
+            </strong>
+          </span>
+          {onResetLens ? (
+            <button
+              type="button"
+              onClick={onResetLens}
+              className="cursor-pointer rounded border border-brass-500/60 bg-enamel-800 px-2 py-0.5 text-[11px] font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 enabled:active:scale-[0.96]"
+            >
+              Overall
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {mountedMarkers.map(({ venue, element }) =>
         createPortal(
           <VenuePlaque
             key={venue.slug}
             venue={venue}
+            displayScore={getVenueLensScore(venue, sortMode)}
+            lens={activeLens}
             isHighlighted={highlightedVenueSlug === venue.slug}
             isSelected={selectedVenue?.slug === venue.slug}
             onHighlight={onHighlightVenue}

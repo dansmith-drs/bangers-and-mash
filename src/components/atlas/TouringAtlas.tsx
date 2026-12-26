@@ -7,12 +7,17 @@ import {
   useDragControls,
   useReducedMotion,
 } from 'motion/react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
+import {
+  filterAndSortVenues,
+  type VenueSortMode,
+} from '@/domain/venue-query';
 import { AtlasMapCanvas } from './AtlasMapCanvas';
 import { InspectionSheet } from './InspectionSheet';
 import { SocietyMasthead } from './SocietyMasthead';
+import { TouringIndexControls } from './TouringIndexControls';
 import { TouringIndexList } from './TouringIndexList';
 
 export interface TouringAtlasProps {
@@ -34,6 +39,8 @@ const MOBILE_SHEET_DRAG_TRAVEL_PX = 360;
 export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const [isDesktopRailOpen, setIsDesktopRailOpen] = useState(true);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortMode, setSortMode] = useState<VenueSortMode>('overall-desc');
   const [selectedVenueSlug, setSelectedVenueSlug] = useState<string | null>(
     null
   );
@@ -46,10 +53,24 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const desktopRailToggleRef = useRef<HTMLButtonElement | null>(null);
   const mobileSheetToggleRef = useRef<HTMLButtonElement | null>(null);
 
+  const visibleVenues = useMemo(
+    () => filterAndSortVenues(venues, { query: searchQuery, sortMode }),
+    [venues, searchQuery, sortMode]
+  );
+
   const selectedVenue =
     selectedVenueSlug !== null
       ? (venues.find((venue) => venue.slug === selectedVenueSlug) ?? null)
       : null;
+
+  const effectiveHighlightedVenueSlug = useMemo(() => {
+    if (!highlightedVenueSlug) {
+      return null;
+    }
+    return visibleVenues.some((venue) => venue.slug === highlightedVenueSlug)
+      ? highlightedVenueSlug
+      : null;
+  }, [highlightedVenueSlug, visibleVenues]);
 
   const handleHighlightVenue = useCallback((slug: string) => {
     setHighlightedVenueSlug(slug);
@@ -67,6 +88,14 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
     },
     []
   );
+
+  const handleResetSearch = useCallback(() => {
+    setSearchQuery('');
+  }, []);
+
+  const handleResetLens = useCallback(() => {
+    setSortMode('overall-desc');
+  }, []);
 
   const handleCloseInspectionSheet = useCallback(() => {
     setSelectedVenueSlug(null);
@@ -88,9 +117,12 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
     fallback?.focus();
   }, []);
 
-  const venueCountLabel = `${venues.length} ${
-    venues.length === 1 ? 'Venue' : 'Venues'
-  } recorded`;
+  const isFiltered = searchQuery.trim().length > 0;
+  const venueCountLabel = isFiltered
+    ? `${visibleVenues.length} of ${venues.length} ${
+        venues.length === 1 ? 'Venue' : 'Venues'
+      }`
+    : `${venues.length} ${venues.length === 1 ? 'Venue' : 'Venues'} recorded`;
 
   const handleMobileDragEnd = (
     _event: MouseEvent | TouchEvent | PointerEvent,
@@ -108,13 +140,15 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
       {/* Full-bleed MapLibre GL touring map */}
       <div className="absolute inset-0">
         <AtlasMapCanvas
-          venues={venues}
+          venues={visibleVenues}
+          sortMode={sortMode}
           selectedVenue={selectedVenue}
-          highlightedVenueSlug={highlightedVenueSlug}
+          highlightedVenueSlug={effectiveHighlightedVenueSlug}
           isDesktopRailOpen={isDesktopRailOpen}
           onHighlightVenue={handleHighlightVenue}
           onClearHighlightVenue={handleClearHighlightVenue}
           onSelectVenue={handleSelectVenue}
+          onResetLens={handleResetLens}
         />
       </div>
 
@@ -163,14 +197,25 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             </div>
           ) : null}
 
+          <TouringIndexControls
+            surfaceId="desktop"
+            searchQuery={searchQuery}
+            sortMode={sortMode}
+            onSearchChange={setSearchQuery}
+            onSortChange={setSortMode}
+          />
+
           <div className="flex-1 overflow-y-auto">
             <TouringIndexList
-              venues={venues}
+              venues={visibleVenues}
+              sortMode={sortMode}
+              searchQuery={searchQuery}
               selectedVenueSlug={selectedVenueSlug}
-              highlightedVenueSlug={highlightedVenueSlug}
+              highlightedVenueSlug={effectiveHighlightedVenueSlug}
               onHighlightVenue={handleHighlightVenue}
               onClearHighlightVenue={handleClearHighlightVenue}
               onSelectVenue={handleSelectVenue}
+              onResetSearch={handleResetSearch}
             />
           </div>
         </motion.aside>
@@ -233,16 +278,29 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
         <div
           aria-hidden={!isMobileSheetOpen}
           inert={!isMobileSheetOpen}
-          className="flex-1 overflow-y-auto"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <TouringIndexList
-            venues={venues}
-            selectedVenueSlug={selectedVenueSlug}
-            highlightedVenueSlug={highlightedVenueSlug}
-            onHighlightVenue={handleHighlightVenue}
-            onClearHighlightVenue={handleClearHighlightVenue}
-            onSelectVenue={handleSelectVenue}
+          <TouringIndexControls
+            surfaceId="mobile"
+            searchQuery={searchQuery}
+            sortMode={sortMode}
+            onSearchChange={setSearchQuery}
+            onSortChange={setSortMode}
           />
+
+          <div className="flex-1 overflow-y-auto">
+            <TouringIndexList
+              venues={visibleVenues}
+              sortMode={sortMode}
+              searchQuery={searchQuery}
+              selectedVenueSlug={selectedVenueSlug}
+              highlightedVenueSlug={effectiveHighlightedVenueSlug}
+              onHighlightVenue={handleHighlightVenue}
+              onClearHighlightVenue={handleClearHighlightVenue}
+              onSelectVenue={handleSelectVenue}
+              onResetSearch={handleResetSearch}
+            />
+          </div>
         </div>
       </motion.section>
 

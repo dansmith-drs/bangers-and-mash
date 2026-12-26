@@ -1,6 +1,7 @@
 'use client';
 
 import type { Venue } from '@/domain/types';
+import { getActivePlaqueLens, type VenueLens } from '@/domain/venue-query';
 import {
   formatScore,
   getPlaqueTailClasses,
@@ -11,6 +12,7 @@ import {
 export interface VenuePlaqueProps {
   venue: Venue;
   displayScore?: number | null;
+  lens?: VenueLens;
   isHighlighted?: boolean;
   isSelected?: boolean;
   onHighlight?: (slug: string) => void;
@@ -18,9 +20,12 @@ export interface VenuePlaqueProps {
   onSelect?: (venue: Venue, trigger: HTMLElement) => void;
 }
 
+const DEFAULT_LENS = getActivePlaqueLens('overall-desc');
+
 export function VenuePlaque({
   venue,
   displayScore = venue.review.overallRating,
+  lens = DEFAULT_LENS,
   isHighlighted = false,
   isSelected = false,
   onHighlight,
@@ -31,10 +36,17 @@ export function VenuePlaque({
   const formattedScore = formatScore(displayScore);
   const isActive = isHighlighted || isSelected;
 
+  const ariaLabel = lens.isCriterion
+    ? displayScore !== null
+      ? `${venue.name}, ${lens.label} score ${formattedScore} out of 10, ranked #${venue.rank}`
+      : `${venue.name}, ${lens.label} score not recorded, ranked #${venue.rank}`
+    : `${venue.name}, rated ${formattedScore} out of 10, ranked #${venue.rank}`;
+
   return (
     <button
       type="button"
       data-tier={tier}
+      data-metric={lens.key}
       data-highlighted={isHighlighted ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
       aria-pressed={isSelected}
@@ -43,7 +55,7 @@ export function VenuePlaque({
       onMouseLeave={() => onClearHighlight?.(venue.slug)}
       onFocus={() => onHighlight?.(venue.slug)}
       onBlur={() => onClearHighlight?.(venue.slug)}
-      aria-label={`${venue.name}, rated ${formattedScore} out of 10, ranked #${venue.rank}`}
+      aria-label={ariaLabel}
       className={`group relative inline-flex cursor-pointer flex-col items-center transition-[scale] duration-150 ease-out focus-visible:outline-none enabled:active:scale-[0.96] ${
         isActive ? 'motion-safe:scale-110' : ''
       }`}
@@ -67,6 +79,14 @@ export function VenuePlaque({
               : ''
         }`}
       >
+        {lens.isCriterion ? (
+          <span
+            aria-hidden="true"
+            className="text-[10px] font-semibold leading-none opacity-80"
+          >
+            {lens.shortLabel}
+          </span>
+        ) : null}
         <span className="text-sm font-bold leading-none">{formattedScore}</span>
       </span>
       <span

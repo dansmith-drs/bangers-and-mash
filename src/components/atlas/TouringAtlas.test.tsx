@@ -432,4 +432,229 @@ describe('TouringAtlas', () => {
     );
     expect(screen.getByText('2025-02-31')).toBeInTheDocument();
   });
+
+  it('filters the Touring Index and map plaques in sync on case-insensitive venue search without animating map bounds on keystrokes', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    // Clear initial mount fitBounds call so we can assert keystrokes do not re-fit the map
+    mockController.cameraCalls.length = 0;
+
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues/i,
+    });
+
+    fireEvent.change(searchInput, { target: { value: 'stag' } });
+
+    const list = within(desktopRail).getByRole('list', {
+      name: /ranked venues/i,
+    });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]).getByText('The Stag & Huntsman')).toBeInTheDocument();
+
+    // Only matching plaque remains on the map
+    expect(
+      within(mapRegion).getByRole('button', {
+        name: /the stag & huntsman/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(mapRegion).queryByRole('button', { name: /the crown/i })
+    ).not.toBeInTheDocument();
+
+    // Typing in search does not trigger fitBounds camera animation
+    expect(
+      mockController.cameraCalls.filter((call) => call.method === 'fitBounds')
+    ).toHaveLength(0);
+  });
+
+  it('renders an on-theme empty state with one-click reset for zero-result searches without marking the input invalid', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues/i,
+    });
+
+    fireEvent.change(searchInput, { target: { value: 'The Invisible Duck' } });
+
+    expect(searchInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect((searchInput as HTMLInputElement).checkValidity()).toBe(true);
+
+    expect(
+      within(desktopRail).getByText(/no venues match/i)
+    ).toBeInTheDocument();
+    expect(
+      within(mapRegion).queryAllByRole('button', { name: /ranked #/i })
+    ).toHaveLength(0);
+
+    const resetButton = within(desktopRail).getByRole('button', {
+      name: /reset search/i,
+    });
+    fireEvent.click(resetButton);
+
+    expect(searchInput).toHaveValue('');
+    const list = within(desktopRail).getByRole('list', {
+      name: /ranked venues/i,
+    });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(venues.length);
+    expect(
+      within(mapRegion).getAllByRole('button', { name: /ranked #/i })
+    ).toHaveLength(venues.length);
+  });
+
+  it('supports every sort mode and switches map plaques to the active criteria score lens before reverting to Overall Rating', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    const getOrderedVenueNames = () => {
+      const list = within(desktopRail).getByRole('list', {
+        name: /ranked venues/i,
+      });
+      return within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('button')?.getAttribute('data-venue-name'));
+    };
+
+    // Lowest rated
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^lowest rated$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Two Brewers');
+
+    // A–Z and Z–A
+    fireEvent.click(within(desktopRail).getByRole('button', { name: /^a–z$/i }));
+    expect(getOrderedVenueNames()[0]).toBe('The Crown');
+
+    fireEvent.click(within(desktopRail).getByRole('button', { name: /^z–a$/i }));
+    expect(getOrderedVenueNames()[0]).toBe('The Two Brewers');
+
+    // Most recent
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^most recent$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Stag & Huntsman');
+    expect(getOrderedVenueNames()[1]).toBe('The Royal Standard of England');
+
+    // Best Parking: switches map plaques to Parking score and shows active lens indicator
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best parking$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Polecat Inn');
+    expect(getOrderedVenueNames()[6]).toBe('The King’s Arms');
+
+    const lensStatus = within(mapRegion).getByRole('status');
+    expect(lensStatus).toHaveTextContent(/parking/i);
+
+    const polecatParkingPlaque = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, parking score 9\.0 out of 10, ranked #4/i,
+    });
+    expect(polecatParkingPlaque).toHaveTextContent('9.0');
+    expect(polecatParkingPlaque).toHaveAttribute('data-metric', 'parking');
+    expect(polecatParkingPlaque).toHaveAttribute('data-tier', 'top');
+
+    const kingsArmsParkingPlaque = within(mapRegion).getByRole('button', {
+      name: /the king’s arms, parking score not recorded, ranked #5/i,
+    });
+    expect(kingsArmsParkingPlaque).toHaveTextContent('—');
+
+    // Best Ambience
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best ambience$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Royal Standard of England');
+    const royalAmbiencePlaque = within(mapRegion).getByRole('button', {
+      name: /the royal standard of england, ambience score 9\.8 out of 10, ranked #2/i,
+    });
+    expect(royalAmbiencePlaque).toHaveTextContent('9.8');
+
+    // Best Fare
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best fare$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Stag & Huntsman');
+    const stagFarePlaque = within(mapRegion).getByRole('button', {
+      name: /the stag & huntsman, fare score 9\.5 out of 10, ranked #1/i,
+    });
+    expect(stagFarePlaque).toHaveTextContent('9.5');
+
+    // Best Service
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best service$/i })
+    );
+    expect(getOrderedVenueNames()[0]).toBe('The Stag & Huntsman');
+    const stagServicePlaque = within(mapRegion).getByRole('button', {
+      name: /the stag & huntsman, service score 9\.0 out of 10, ranked #1/i,
+    });
+    expect(stagServicePlaque).toHaveTextContent('9.0');
+
+    // Revert to Best rated (Overall Rating): plaques switch back to Overall Rating and lens status hides
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best rated$/i })
+    );
+    expect(within(mapRegion).queryByRole('status')).not.toBeInTheDocument();
+    const polecatOverallPlaque = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, rated 8\.1 out of 10, ranked #4/i,
+    });
+    expect(polecatOverallPlaque).toHaveTextContent('8.1');
+    expect(polecatOverallPlaque).toHaveAttribute('data-metric', 'overall');
+  });
+
+  it('allows reverting the criteria lens from the map banner and preserves active sort when clearing search', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best parking$/i })
+    );
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues/i,
+    });
+    fireEvent.change(searchInput, { target: { value: 'polecat' } });
+
+    expect(screen.getByText('1 of 7 Venues')).toBeInTheDocument();
+
+    // Clearing search via inline button restores all venues while keeping Best Parking active
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^clear search$/i })
+    );
+    expect(searchInput).toHaveValue('');
+    expect(
+      within(desktopRail).getByRole('button', { name: /^best parking$/i })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Clicking "Overall" inside the map lens status banner reverts plaques to Overall Rating
+    const lensStatus = within(mapRegion).getByRole('status');
+    fireEvent.click(within(lensStatus).getByRole('button', { name: /^overall$/i }));
+
+    expect(within(mapRegion).queryByRole('status')).not.toBeInTheDocument();
+    expect(
+      within(desktopRail).getByRole('button', { name: /^best rated$/i })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
 });
