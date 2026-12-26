@@ -1,15 +1,17 @@
 'use client';
 
 import {
+  AnimatePresence,
   motion,
   type PanInfo,
   useDragControls,
   useReducedMotion,
 } from 'motion/react';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
 import { AtlasMapCanvas } from './AtlasMapCanvas';
+import { InspectionSheet } from './InspectionSheet';
 import { SocietyMasthead } from './SocietyMasthead';
 import { TouringIndexList } from './TouringIndexList';
 
@@ -32,8 +34,40 @@ const MOBILE_SHEET_DRAG_TRAVEL_PX = 360;
 export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const [isDesktopRailOpen, setIsDesktopRailOpen] = useState(true);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+  const [selectedVenueSlug, setSelectedVenueSlug] = useState<string | null>(
+    null
+  );
+  const [highlightedVenueSlug, setHighlightedVenueSlug] = useState<
+    string | null
+  >(null);
   const prefersReducedMotion = useReducedMotion();
   const mobileSheetDragControls = useDragControls();
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+
+  const selectedVenue =
+    selectedVenueSlug !== null
+      ? (venues.find((venue) => venue.slug === selectedVenueSlug) ?? null)
+      : null;
+
+  const handleSelectVenue = useCallback((venue: Venue) => {
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      lastTriggerRef.current = document.activeElement;
+    }
+    setSelectedVenueSlug(venue.slug);
+    setIsMobileSheetOpen(false);
+  }, []);
+
+  const handleCloseInspectionSheet = useCallback(() => {
+    setSelectedVenueSlug(null);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger && trigger.isConnected) {
+      trigger.focus();
+    }
+  }, []);
 
   const venueCountLabel = `${venues.length} ${
     venues.length === 1 ? 'Venue' : 'Venues'
@@ -54,7 +88,14 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
     <main className="relative h-dvh w-full overflow-hidden bg-atlas-land">
       {/* Full-bleed MapLibre GL touring map */}
       <div className="absolute inset-0">
-        <AtlasMapCanvas venues={venues} />
+        <AtlasMapCanvas
+          venues={venues}
+          selectedVenue={selectedVenue}
+          highlightedVenueSlug={highlightedVenueSlug}
+          isDesktopRailOpen={isDesktopRailOpen}
+          onHighlightVenue={setHighlightedVenueSlug}
+          onSelectVenue={handleSelectVenue}
+        />
       </div>
 
       {/* Single society masthead + desktop collapsible Touring Index rail */}
@@ -102,7 +143,13 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           ) : null}
 
           <div className="flex-1 overflow-y-auto">
-            <TouringIndexList venues={venues} />
+            <TouringIndexList
+              venues={venues}
+              selectedVenueSlug={selectedVenueSlug}
+              highlightedVenueSlug={highlightedVenueSlug}
+              onHighlightVenue={setHighlightedVenueSlug}
+              onSelectVenue={handleSelectVenue}
+            />
           </div>
         </motion.aside>
       </div>
@@ -165,9 +212,26 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           inert={!isMobileSheetOpen}
           className="flex-1 overflow-y-auto"
         >
-          <TouringIndexList venues={venues} />
+          <TouringIndexList
+            venues={venues}
+            selectedVenueSlug={selectedVenueSlug}
+            highlightedVenueSlug={highlightedVenueSlug}
+            onHighlightVenue={setHighlightedVenueSlug}
+            onSelectVenue={handleSelectVenue}
+          />
         </div>
       </motion.section>
+
+      <AnimatePresence>
+        {selectedVenue ? (
+          <InspectionSheet
+            key={selectedVenue.slug}
+            venue={selectedVenue}
+            totalVenues={venues.length}
+            onClose={handleCloseInspectionSheet}
+          />
+        ) : null}
+      </AnimatePresence>
     </main>
   );
 }

@@ -1,4 +1,16 @@
+export interface MapCameraCall {
+  method: 'easeTo' | 'jumpTo' | 'fitBounds';
+  options: Record<string, unknown>;
+}
+
+export interface MapLibreMockController {
+  cameraCalls: MapCameraCall[];
+  reset: () => void;
+}
+
 export function createMapLibreMock() {
+  const cameraCalls: MapCameraCall[] = [];
+
   class MockMarker {
     private el: HTMLElement;
 
@@ -36,7 +48,22 @@ export function createMapLibreMock() {
       return this;
     }
 
-    fitBounds() {
+    getZoom() {
+      return 10.2;
+    }
+
+    fitBounds(_bounds: unknown, options: Record<string, unknown> = {}) {
+      cameraCalls.push({ method: 'fitBounds', options });
+      return this;
+    }
+
+    easeTo(options: Record<string, unknown> = {}) {
+      cameraCalls.push({ method: 'easeTo', options });
+      return this;
+    }
+
+    jumpTo(options: Record<string, unknown> = {}) {
+      cameraCalls.push({ method: 'jumpTo', options });
       return this;
     }
 
@@ -56,10 +83,18 @@ export function createMapLibreMock() {
   class MockNavigationControl {}
   class MockAttributionControl {}
 
+  const controller: MapLibreMockController = {
+    cameraCalls,
+    reset() {
+      cameraCalls.length = 0;
+    },
+  };
+
   return {
     Map: MockMap,
     Marker: MockMarker,
     NavigationControl: MockNavigationControl,
     AttributionControl: MockAttributionControl,
+    __mockController: controller,
   };
 }

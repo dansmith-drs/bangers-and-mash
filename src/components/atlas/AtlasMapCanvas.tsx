@@ -17,6 +17,10 @@ import { VenuePlaque } from './VenuePlaque';
 
 export interface AtlasMapCanvasProps {
   venues: Venue[];
+  selectedVenue?: Venue | null;
+  highlightedVenueSlug?: string | null;
+  isDesktopRailOpen?: boolean;
+  onHighlightVenue?: (slug: string | null) => void;
   onSelectVenue?: (venue: Venue) => void;
 }
 
@@ -26,6 +30,9 @@ interface MountedMarker {
 }
 
 const DESKTOP_RAIL_LEFT_PADDING_PX = 424;
+const DESKTOP_SHEET_RIGHT_PADDING_PX = 448;
+const SELECTED_VENUE_MIN_ZOOM = 12.2;
+const GLIDE_DURATION_MS = 650;
 
 function matchesMediaQuery(query: string): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -34,7 +41,14 @@ function matchesMediaQuery(query: string): boolean {
   return window.matchMedia(query).matches;
 }
 
-export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
+export function AtlasMapCanvas({
+  venues,
+  selectedVenue = null,
+  highlightedVenueSlug = null,
+  isDesktopRailOpen = true,
+  onHighlightVenue,
+  onSelectVenue,
+}: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mountedMarkers, setMountedMarkers] = useState<MountedMarker[]>([]);
@@ -133,6 +147,62 @@ export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
     };
   }, [mappableVenues]);
 
+  // Elevate highlighted or selected plaques above neighbouring markers
+  useEffect(() => {
+    for (const { venue, element } of mountedMarkers) {
+      if (selectedVenue?.slug === venue.slug) {
+        element.style.zIndex = '30';
+      } else if (highlightedVenueSlug === venue.slug) {
+        element.style.zIndex = '20';
+      } else {
+        element.style.zIndex = '';
+      }
+    }
+  }, [mountedMarkers, highlightedVenueSlug, selectedVenue]);
+
+  // Glide camera to selected venue (or jump instantly under reduced motion)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedVenue || !hasCoordinates(selectedVenue)) {
+      return;
+    }
+
+    const reduceMotion = matchesMediaQuery('(prefers-reduced-motion: reduce)');
+    const isDesktop = matchesMediaQuery('(min-width: 768px)');
+    const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : DEFAULT_ZOOM;
+    const targetZoom = Math.max(currentZoom, SELECTED_VENUE_MIN_ZOOM);
+
+    const cameraOptions = {
+      center: [selectedVenue.longitude, selectedVenue.latitude] as [
+        number,
+        number,
+      ],
+      zoom: targetZoom,
+      padding: isDesktop
+        ? {
+            top: 64,
+            bottom: 64,
+            left: isDesktopRailOpen ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
+            right: DESKTOP_SHEET_RIGHT_PADDING_PX,
+          }
+        : {
+            top: 48,
+            bottom: 320,
+            left: 24,
+            right: 24,
+          },
+    };
+
+    if (reduceMotion) {
+      map.jumpTo(cameraOptions);
+    } else {
+      map.easeTo({
+        ...cameraOptions,
+        duration: GLIDE_DURATION_MS,
+      });
+    }
+  }, [selectedVenue, isDesktopRailOpen]);
+
   return (
     <section
       role="region"
@@ -145,6 +215,9 @@ export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
           <VenuePlaque
             key={venue.slug}
             venue={venue}
+            isHighlighted={highlightedVenueSlug === venue.slug}
+            isSelected={selectedVenue?.slug === venue.slug}
+            onHighlight={onHighlightVenue}
             onSelect={onSelectVenue}
           />,
           element,

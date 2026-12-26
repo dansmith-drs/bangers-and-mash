@@ -5,24 +5,45 @@ import { formatScore, getPlaqueTierClasses } from './rating-tier';
 
 export interface TouringIndexListProps {
   venues: Venue[];
+  selectedVenueSlug?: string | null;
+  highlightedVenueSlug?: string | null;
+  onHighlightVenue?: (slug: string | null) => void;
   onSelectVenue?: (venue: Venue) => void;
 }
 
 export function TouringIndexList({
   venues,
+  selectedVenueSlug = null,
+  highlightedVenueSlug = null,
+  onHighlightVenue,
   onSelectVenue,
 }: TouringIndexListProps) {
   return (
     <ol aria-label="Ranked venues" className="divide-y divide-atlas-border">
       {venues.map((venue) => {
         const formattedScore = formatScore(venue.review.overallRating);
+        const isSelected = selectedVenueSlug === venue.slug;
+        const isHighlighted = highlightedVenueSlug === venue.slug;
 
         return (
           <li key={venue.slug}>
             <button
               type="button"
+              data-highlighted={isHighlighted ? 'true' : 'false'}
+              data-selected={isSelected ? 'true' : 'false'}
+              aria-current={isSelected ? 'true' : undefined}
               onClick={() => onSelectVenue?.(venue)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-[scale,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
+              onMouseEnter={() => onHighlightVenue?.(venue.slug)}
+              onMouseLeave={() => onHighlightVenue?.(null)}
+              onFocus={() => onHighlightVenue?.(venue.slug)}
+              onBlur={() => onHighlightVenue?.(null)}
+              className={`flex w-full cursor-pointer items-center justify-between gap-3 border-l-4 py-3.5 pr-4 text-left transition-[scale,background-color,border-color] duration-150 ease-out focus-visible:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass-500 enabled:active:scale-[0.96] ${
+                isSelected
+                  ? 'border-l-enamel-800 bg-brass-50 pl-3'
+                  : isHighlighted
+                    ? 'border-l-brass-500 bg-brass-50/70 pl-3'
+                    : 'border-l-transparent pl-3 hover:bg-atlas-paper'
+              }`}
             >
               <div className="min-w-0">
                 <div className="flex items-baseline gap-2">

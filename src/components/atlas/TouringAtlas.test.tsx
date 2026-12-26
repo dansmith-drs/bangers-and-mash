@@ -1,15 +1,41 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import * as maplibregl from 'maplibre-gl';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_SHEET_ROWS } from '@/data/fixtures';
 import { parseVenuesFromRows } from '@/domain/venues';
-import { createMapLibreMock } from '@/test/maplibre-stub';
+import type { MapLibreMockController } from '@/test/maplibre-stub';
 import { TouringAtlas } from './TouringAtlas';
 
-// Stub only the MapLibre GL WebGL canvas boundary; AtlasMapCanvas and VenuePlaque run unmocked.
-vi.mock('maplibre-gl', () => createMapLibreMock());
+// Stub only the MapLibre GL WebGL canvas boundary; AtlasMapCanvas, VenuePlaque, and InspectionSheet run unmocked.
+vi.mock('maplibre-gl', async () => {
+  const { createMapLibreMock } = await import('@/test/maplibre-stub');
+  return createMapLibreMock();
+});
+
+const mockController = (
+  maplibregl as unknown as { __mockController: MapLibreMockController }
+).__mockController;
 
 describe('TouringAtlas', () => {
   const venues = parseVenuesFromRows(FIXTURE_SHEET_ROWS);
+
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    mockController.reset();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    });
+  });
 
   it('renders the society masthead, tier-toned map rating plaques, and ranked Touring Index entries', () => {
     render(<TouringAtlas venues={venues} source="fixture" />);
@@ -77,5 +103,254 @@ describe('TouringAtlas', () => {
     expect(
       screen.getByRole('button', { name: /^collapse touring index sheet$/i })
     ).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('highlights the paired map plaque when hovering or focusing an index entry, and vice versa', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    const crownIndexButton = within(desktopRail).getByRole('button', {
+      name: /the crown/i,
+    });
+    const crownPlaque = within(mapRegion).getByRole('button', {
+      name: /the crown, rated 8\.7 out of 10, ranked #2/i,
+    });
+
+    expect(crownPlaque).toHaveAttribute('data-highlighted', 'false');
+    expect(crownIndexButton).toHaveAttribute('data-highlighted', 'false');
+
+    fireEvent.mouseEnter(crownIndexButton);
+    expect(crownPlaque).toHaveAttribute('data-highlighted', 'true');
+    expect(crownIndexButton).toHaveAttribute('data-highlighted', 'true');
+
+    fireEvent.mouseLeave(crownIndexButton);
+    expect(crownPlaque).toHaveAttribute('data-highlighted', 'false');
+
+    fireEvent.focus(crownPlaque);
+    expect(crownIndexButton).toHaveAttribute('data-highlighted', 'true');
+    expect(crownPlaque).toHaveAttribute('data-highlighted', 'true');
+
+    fireEvent.blur(crownPlaque);
+    expect(crownIndexButton).toHaveAttribute('data-highlighted', 'false');
+  });
+
+  it('glides the map camera on venue selection and jumps instantly under reduced motion', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const stagIndexButton = within(desktopRail).getByRole('button', {
+      name: /the stag & huntsman/i,
+    });
+
+    fireEvent.click(stagIndexButton);
+
+    const easeCalls = mockController.cameraCalls.filter(
+      (call) => call.method === 'easeTo'
+    );
+    expect(easeCalls).toHaveLength(1);
+    expect(easeCalls[0].options.center).toEqual([-0.8669, 51.5724]);
+
+    // Now test reduced motion via matchMedia
+    mockController.reset();
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+    const polecatPlaque = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, rated 8\.1 out of 10, ranked #4/i,
+    });
+    fireEvent.click(polecatPlaque);
+
+    const jumpCalls = mockController.cameraCalls.filter(
+      (call) => call.method === 'jumpTo'
+    );
+    expect(jumpCalls).toHaveLength(1);
+    expect(jumpCalls[0].options.center).toEqual([-0.7331, 51.6948]);
+  });
+
+  it('opens the Inspection Sheet with rank, criteria scores, formatted date, website, verbatim review, and permalink', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const stagButton = within(desktopRail).getByRole('button', {
+      name: /the stag & huntsman/i,
+    });
+
+    fireEvent.click(stagButton);
+
+    const sheet = screen.getByRole('dialog', {
+      name: /the stag & huntsman/i,
+    });
+
+    expect(
+      within(sheet).getByRole('heading', { name: 'The Stag & Huntsman' })
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getAllByText('Hambleden, Buckinghamshire').length
+    ).toBeGreaterThanOrEqual(1);
+    expect(within(sheet).getByText(/#1 of 7/i)).toBeInTheDocument();
+    expect(within(sheet).getByText('9.2')).toBeInTheDocument();
+
+    // All four criteria scores
+    expect(within(sheet).getByText('Fare')).toBeInTheDocument();
+    expect(within(sheet).getByText('Service')).toBeInTheDocument();
+    expect(within(sheet).getByText('Parking')).toBeInTheDocument();
+    expect(within(sheet).getByText('Ambience')).toBeInTheDocument();
+    expect(within(sheet).getAllByText('9.5')).toHaveLength(2);
+    expect(within(sheet).getByText('9.0')).toBeInTheDocument();
+    expect(within(sheet).getByText('8.5')).toBeInTheDocument();
+
+    // Formatted visit date
+    expect(within(sheet).getByText(/14 February 2025/i)).toBeInTheDocument();
+
+    // External website link
+    const websiteLink = within(sheet).getByRole('link', {
+      name: /visit venue website/i,
+    });
+    expect(websiteLink).toHaveAttribute(
+      'href',
+      'https://www.thestagandhuntsman.co.uk/'
+    );
+
+    // Verbatim writtenReview split into paragraphs
+    expect(
+      within(sheet).getByText(
+        'Tucked in the Hambleden valley, the sausages arrived with a proper crisp snap and a savoury sage finish.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByText(
+        'The mash was whipped with real butter and held its own beneath a glossy red-onion gravy that neither drowned the plate nor needed a second jug.'
+      )
+    ).toBeInTheDocument();
+
+    // Permalink to /reviews/<slug>
+    const permalink = within(sheet).getByRole('link', {
+      name: /full review/i,
+    });
+    expect(permalink).toHaveAttribute('href', '/reviews/the-stag-and-huntsman');
+
+    // Bespoke illustrated fallback when mainImageUrl is missing
+    expect(
+      within(sheet).getByRole('img', {
+        name: /illustrated pub sign for the stag & huntsman/i,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('gracefully handles missing criteria scores, missing website, and broken mainImageUrl', () => {
+    const venuesWithPhoto = venues.map((venue) =>
+      venue.slug === 'the-kings-arms'
+        ? { ...venue, mainImageUrl: 'https://example.invalid/broken-photo.jpg' }
+        : venue
+    );
+
+    render(<TouringAtlas venues={venuesWithPhoto} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the king’s arms/i })
+    );
+
+    const sheet = screen.getByRole('dialog', { name: /the king’s arms/i });
+
+    // Missing parking score renders safely
+    expect(within(sheet).getByText('Parking')).toBeInTheDocument();
+    expect(within(sheet).getByText('—')).toBeInTheDocument();
+
+    // Missing website renders graceful fallback instead of a broken link
+    expect(
+      within(sheet).queryByRole('link', { name: /visit venue website/i })
+    ).not.toBeInTheDocument();
+    expect(within(sheet).getByText(/no website listed/i)).toBeInTheDocument();
+
+    // Broken photo triggers bespoke illustrated fallback with no third-party URL
+    const photo = within(sheet).getByRole('img', {
+      name: /the king’s arms/i,
+    });
+    fireEvent.error(photo);
+
+    expect(
+      within(sheet).getByRole('img', {
+        name: /illustrated pub sign for the king’s arms/i,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('dismisses the Inspection Sheet via Close button and Escape key, returning focus to the trigger', async () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const stagButton = within(desktopRail).getByRole('button', {
+      name: /the stag & huntsman/i,
+    });
+
+    stagButton.focus();
+    fireEvent.click(stagButton);
+
+    const sheet = screen.getByRole('dialog', {
+      name: /the stag & huntsman/i,
+    });
+    const closeButton = within(sheet).getByRole('button', {
+      name: /close inspection sheet/i,
+    });
+    expect(document.activeElement).toBe(closeButton);
+
+    fireEvent.click(closeButton);
+    expect(document.activeElement).toBe(stagButton);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /the stag & huntsman/i })
+      ).not.toBeInTheDocument();
+    });
+
+    // Re-open from a map plaque and dismiss with Escape
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+    const polecatPlaque = within(mapRegion).getByRole('button', {
+      name: /the polecat inn, rated 8\.1 out of 10, ranked #4/i,
+    });
+    polecatPlaque.focus();
+    fireEvent.click(polecatPlaque);
+
+    expect(
+      screen.getByRole('dialog', { name: /the polecat inn/i })
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(polecatPlaque);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /the polecat inn/i })
+      ).not.toBeInTheDocument();
+    });
   });
 });
