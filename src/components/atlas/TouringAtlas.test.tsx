@@ -40,6 +40,8 @@ describe('TouringAtlas', () => {
   it('renders the society masthead, tier-toned map rating plaques, and ranked Touring Index entries', () => {
     render(<TouringAtlas venues={venues} source="fixture" />);
 
+    expect(mockController.workerUrl).toBe('/maplibre-gl-worker.mjs?v=6.23.1');
+
     expect(
       screen.getByRole('heading', { name: /bangers and mash/i })
     ).toBeInTheDocument();

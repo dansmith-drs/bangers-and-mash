@@ -67,6 +67,18 @@ export function AtlasMapCanvas({
       return;
     }
 
+    if (typeof maplibregl.setWorkerUrl === 'function') {
+      const version =
+        typeof maplibregl.getVersion === 'function'
+          ? maplibregl.getVersion()
+          : '';
+      maplibregl.setWorkerUrl(
+        version
+          ? `/maplibre-gl-worker.mjs?v=${encodeURIComponent(version)}`
+          : '/maplibre-gl-worker.mjs'
+      );
+    }
+
     const map = new maplibregl.Map({
       container,
       style: OPENFREEMAP_STYLE_URL,

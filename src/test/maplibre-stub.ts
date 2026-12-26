@@ -5,11 +5,13 @@ export interface MapCameraCall {
 
 export interface MapLibreMockController {
   cameraCalls: MapCameraCall[];
+  workerUrl: string | null;
   reset: () => void;
 }
 
 export function createMapLibreMock() {
   const cameraCalls: MapCameraCall[] = [];
+  let workerUrl: string | null = null;
 
   class MockMarker {
     private el: HTMLElement;
@@ -85,8 +87,12 @@ export function createMapLibreMock() {
 
   const controller: MapLibreMockController = {
     cameraCalls,
+    get workerUrl() {
+      return workerUrl;
+    },
     reset() {
       cameraCalls.length = 0;
+      workerUrl = null;
     },
   };
 
@@ -95,6 +101,10 @@ export function createMapLibreMock() {
     Marker: MockMarker,
     NavigationControl: MockNavigationControl,
     AttributionControl: MockAttributionControl,
+    getVersion: () => '6.23.1',
+    setWorkerUrl: (url: string) => {
+      workerUrl = url;
+    },
     __mockController: controller,
   };
 }
