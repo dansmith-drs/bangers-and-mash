@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import { Fraunces, Source_Sans_3 } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en-GB" className={`${fraunces.variable} ${sourceSans.variable}`}>
       <body className="min-h-screen bg-atlas-paper text-umber-800 antialiased">
         <MotionProvider>{children}</MotionProvider>
+        <Analytics />
       </body>
     </html>
   );

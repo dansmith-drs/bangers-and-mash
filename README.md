@@ -1,27 +1,52 @@
-[![Netlify Status](https://api.netlify.com/api/v1/badges/7e77e16d-7e38-4102-8e27-cc91e0838530/deploy-status)](https://app.netlify.com/sites/bangersandmash/deploys)
+# Bangers and Mash (v2)
 
-### Technologies
+> *A tradition to be preserved.*
 
-https://chakra-ui.com/
-https://www.gatsbyjs.com/
+Kevin and Roger's public touring record of bangers and mash across Buckinghamshire and the surrounding counties.
 
-### Google Drive API Integration
+## Stack
 
-Create a service account and the google sheet needs to be shared with the service account
-https://console.developers.google.com/apis
+- **Next.js (App Router, TypeScript)** with Incremental Static Regeneration (ISR, 5-minute revalidation)
+- **Tailwind CSS** with a British enamel pub-sign & county touring atlas palette
+- **MapLibre GL** backed by free, keyless **OpenFreeMap** vector tiles (`GATSBY_MAP_TILER_KEY` is no longer needed)
+- **Motion** (`motion/react`) with `MotionConfig reducedMotion="user"`
+- **Google Sheets API** (`google-auth-library`) reading the existing 13-column `Main` worksheet server-side
+- **Vercel Web Analytics** (`@vercel/analytics/next`) for cookie-free traffic insights with no consent banner
+- **Vitest + React Testing Library** and **Playwright** for unit, integration, and responsive E2E verification
 
-Need to enable the Google Sheets API
-https://console.developers.google.com/apis/library/sheets.googleapis.com
+## Local Development
 
-#### Useful Guides
+```bash
+npm install
+npm run dev
+```
 
-https://jmolivas.com/how-use-google-spreadsheet-manage-content-and-trigger-deployment-your-gatsbyjs-site
-https://dev.to/mihaben/building-a-galery-with-gatsby-google-sheets-and-netlify-254l
+Open [http://localhost:3000](http://localhost:3000).
 
-### ThemeCreation
+When `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` are not set, the app automatically falls back to the local Buckinghamshire fixture dataset in `src/data/fixtures.ts`, so local development, builds, and automated tests run without production secrets.
 
-https://smart-swatch.netlify.app/#455c43
+### Connecting to the live Google Spreadsheet
 
-### Map Tiles
+1. Copy `.env.example` to `.env.local`.
+2. Ensure the Google Sheets API is enabled in Google Cloud Console and the spreadsheet is shared with the service account email.
+3. Set `GOOGLE_SHEETS_ID` to the spreadsheet ID and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` to the service account JSON string.
 
-https://cloud.maptiler.com/account/analytics
+Spreadsheet edits propagate automatically within 5 minutes via Next.js ISR without manual deploys.
+
+## Verification & Tests
+
+```bash
+npm run typecheck   # TypeScript check
+npm test            # Vitest unit & integration suite
+npm run build       # Production Next.js build
+npm run test:e2e    # Playwright E2E, responsive, keyboard & reduced-motion suite
+```
+
+## Parallel Vercel Deployment (`v2` branch)
+
+`v2` is built and deployed on **Vercel** in parallel while `main` continues serving the legacy Gatsby site on Netlify until DNS cutover:
+
+1. Connect this repository to a Vercel project targeting the `v2` branch (Framework Preset: **Next.js**).
+2. Add `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` as server-side environment variables in Vercel (and optionally `NEXT_PUBLIC_SITE_URL` once the custom domain is attached).
+3. Enable **Web Analytics** in the Vercel project dashboard to start receiving cookie-free pageviews from `<Analytics />`.
+4. Verify the preview deployment before switching DNS from Netlify to Vercel.

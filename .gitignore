@@ -53,6 +53,11 @@ typings/
 
 # dotenv environment variable files
 .env*
+!.env.example
+
+# Playwright artifacts
+/playwright-report/
+/test-results/
 
 # Next.js files
 .next/
