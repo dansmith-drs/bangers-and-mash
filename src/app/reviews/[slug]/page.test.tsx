@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { notFoundMock } = vi.hoisted(() => ({
@@ -98,6 +98,24 @@ describe('ReviewPage (/reviews/[slug])', () => {
         /The mash was whipped with real butter and held its own beneath a glossy red-onion gravy/i
       )
     ).toBeInTheDocument();
+
+    // Primary navigation and footer landmarks
+    const banner = screen.getByRole('banner');
+    const nav = within(banner).getByRole('navigation', {
+      name: /primary navigation/i,
+    });
+    expect(
+      within(nav).getByRole('link', { name: /touring atlas/i })
+    ).toHaveAttribute('href', '/');
+    expect(
+      within(nav).getByRole('link', { name: /society charter/i })
+    ).toHaveAttribute('href', '/about');
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(/Dan Smith/i)).toBeInTheDocument();
+    expect(
+      within(footer).getByRole('link', { name: /github/i })
+    ).toHaveAttribute('href', 'https://github.com/dansmith-drs/bangers-and-mash');
 
     // Clear return link to the touring atlas
     const atlasLinks = screen.getAllByRole('link', {

@@ -6,6 +6,8 @@ import {
   getPlaqueTierClasses,
 } from '@/components/atlas/rating-tier';
 import { VenueArtwork } from '@/components/atlas/VenueArtwork';
+import { SiteFooter } from '@/components/SiteFooter';
+import { SiteHeader } from '@/components/SiteHeader';
 import { getVenues } from '@/data/sheets-gateway';
 import {
   CRITERIA_ITEMS,
@@ -100,30 +102,19 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-atlas-paper text-umber-800">
-      <header className="border-b-4 border-brass-500 bg-enamel-900 text-atlas-surface">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <nav aria-label="Review navigation">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-md border border-brass-500/60 bg-enamel-800 px-3 py-1.5 text-sm font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 active:scale-[0.96]"
-            >
-              <span aria-hidden="true">←</span>
-              <span>Back to touring atlas</span>
-            </Link>
-          </nav>
-
-          <div className="text-right">
-            <p className="font-display text-base font-semibold leading-tight text-atlas-surface">
-              Bangers and Mash
-            </p>
-            <p className="text-xs text-brass-400">
-              A tradition to be preserved
-            </p>
-          </div>
-        </div>
-      </header>
+      <SiteHeader activePath="/reviews" />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <div className="mb-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-enamel-800 transition-colors duration-150 hover:text-enamel-950 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to touring atlas</span>
+          </Link>
+        </div>
+
         <article className="overflow-hidden rounded-lg border border-atlas-border bg-atlas-surface shadow-sm">
           <VenueArtwork venue={venue} />
 
@@ -282,6 +273,8 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
           </Link>
         </div>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

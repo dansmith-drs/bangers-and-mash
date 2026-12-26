@@ -8,6 +8,7 @@ import {
   useReducedMotion,
 } from 'motion/react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { SiteFooter } from '@/components/SiteFooter';
 import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
 import {
@@ -195,9 +196,9 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   };
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-atlas-land">
+    <div className="relative h-dvh w-full overflow-hidden bg-atlas-land">
       {/* Full-bleed MapLibre GL touring map */}
-      <div className="absolute inset-0">
+      <main className="absolute inset-0">
         <AtlasMapCanvas
           venues={visibleVenues}
           sortMode={sortMode}
@@ -209,7 +210,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           onSelectVenue={handleSelectVenue}
           onResetLens={handleResetLens}
         />
-      </div>
+      </main>
 
       {/* Single society masthead + desktop collapsible Touring Index rail */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col gap-2 md:inset-y-4 md:left-4 md:right-auto md:w-96">
@@ -234,8 +235,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           </div>
         </div>
 
-        <motion.aside
-          aria-label="Touring Index"
+        <motion.div
           aria-hidden={!isDesktopRailOpen}
           inert={!isDesktopRailOpen}
           initial={false}
@@ -250,26 +250,32 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             isDesktopRailOpen ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
-          {source === 'fixture' ? (
-            <div className="border-b border-atlas-border bg-atlas-paper px-4 py-1.5 text-xs text-umber-600">
-              Showing local Buckinghamshire fixture data
-            </div>
-          ) : null}
+          <aside
+            aria-label="Touring Index"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            {source === 'fixture' ? (
+              <div className="border-b border-atlas-border bg-atlas-paper px-4 py-1.5 text-xs text-umber-600">
+                Showing local Buckinghamshire fixture data
+              </div>
+            ) : null}
 
-          <TouringIndexBody
-            surfaceId="desktop"
-            venues={visibleVenues}
-            searchQuery={searchQuery}
-            sortMode={sortMode}
-            selectedVenueSlug={selectedVenueSlug}
-            highlightedVenueSlug={effectiveHighlightedVenueSlug}
-            onSearchChange={setSearchQuery}
-            onSortChange={setSortMode}
-            onHighlightVenue={handleHighlightVenue}
-            onClearHighlightVenue={handleClearHighlightVenue}
-            onSelectVenue={handleSelectVenue}
-          />
-        </motion.aside>
+            <TouringIndexBody
+              surfaceId="desktop"
+              venues={visibleVenues}
+              searchQuery={searchQuery}
+              sortMode={sortMode}
+              selectedVenueSlug={selectedVenueSlug}
+              highlightedVenueSlug={effectiveHighlightedVenueSlug}
+              onSearchChange={setSearchQuery}
+              onSortChange={setSortMode}
+              onHighlightVenue={handleHighlightVenue}
+              onClearHighlightVenue={handleClearHighlightVenue}
+              onSelectVenue={handleSelectVenue}
+            />
+          </aside>
+          <SiteFooter variant="compact" />
+        </motion.div>
       </div>
 
       {/* Mobile expandable/draggable bottom sheet */}
@@ -344,6 +350,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             onClearHighlightVenue={handleClearHighlightVenue}
             onSelectVenue={handleSelectVenue}
           />
+          <SiteFooter variant="compact" as="div" />
         </div>
       </motion.section>
 
@@ -357,6 +364,6 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           />
         ) : null}
       </AnimatePresence>
-    </main>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { motion, useReducedMotion } from 'motion/react';
+import Link from 'next/link';
 
 function prefersReducedMotionSync(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -57,6 +58,25 @@ export function SocietyMasthead() {
         Kevin and Roger’s county touring atlas of Buckinghamshire and the
         surrounding counties.
       </motion.p>
+
+      <nav
+        aria-label="Primary navigation"
+        className="mt-2.5 flex items-center gap-1.5"
+      >
+        <Link
+          href="/"
+          aria-current="page"
+          className="inline-flex items-center rounded border border-brass-500 bg-enamel-800 px-2.5 py-1 text-xs font-semibold text-brass-200 transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 active:scale-[0.96]"
+        >
+          Touring Atlas
+        </Link>
+        <Link
+          href="/about"
+          className="inline-flex items-center rounded border border-brass-500/40 bg-enamel-950/60 px-2.5 py-1 text-xs font-semibold text-atlas-surface transition-[scale,background-color,border-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-enamel-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 active:scale-[0.96]"
+        >
+          Society Charter
+        </Link>
+      </nav>
     </header>
   );
 }

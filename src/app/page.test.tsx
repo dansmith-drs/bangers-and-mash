@@ -41,5 +41,25 @@ describe('HomePage (/)', () => {
     expect(within(items[1]).getByText('#2')).toBeInTheDocument();
     expect(within(items[2]).getByText('#2')).toBeInTheDocument();
     expect(within(items[3]).getByText('#4')).toBeInTheDocument();
+
+    // Primary navigation links to Touring Atlas and Society Charter
+    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
+    const atlasLink = within(nav).getByRole('link', {
+      name: /touring atlas/i,
+    });
+    expect(atlasLink).toHaveAttribute('href', '/');
+    expect(atlasLink).toHaveAttribute('aria-current', 'page');
+
+    const charterLink = within(nav).getByRole('link', {
+      name: /society charter/i,
+    });
+    expect(charterLink).toHaveAttribute('href', '/about');
+
+    // Footer credit and repository link
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(/Dan Smith/i)).toBeInTheDocument();
+    expect(
+      within(footer).getByRole('link', { name: /github/i })
+    ).toHaveAttribute('href', 'https://github.com/dansmith-drs/bangers-and-mash');
   });
 });
