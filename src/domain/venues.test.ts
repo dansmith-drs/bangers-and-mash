@@ -93,17 +93,17 @@ describe('parseVenuesFromRows', () => {
     ]);
   });
 
-  it('generates deterministic unique human-readable slugs when venue names collide', () => {
+  it('generates deterministic unique human-readable slugs independent of overall rating', () => {
     const rows: RawSheetRow[] = [
       {
         name: 'The Red Lion',
         subHeading: 'Great Missenden',
-        overallRating: '8.5',
+        overallRating: '9.0',
       },
       {
         name: 'The Red Lion',
         subHeading: 'Chenies',
-        overallRating: '8.5',
+        overallRating: '7.5',
       },
       {
         name: "The King's Arms",
@@ -114,9 +114,19 @@ describe('parseVenuesFromRows', () => {
 
     const venues = parseVenuesFromRows(rows);
 
-    expect(venues.map((v) => ({ name: v.name, subHeading: v.subHeading, slug: v.slug }))).toEqual([
+    expect(
+      venues.map((v) => ({
+        name: v.name,
+        subHeading: v.subHeading,
+        slug: v.slug,
+      }))
+    ).toEqual([
+      {
+        name: 'The Red Lion',
+        subHeading: 'Great Missenden',
+        slug: 'the-red-lion-2',
+      },
       { name: 'The Red Lion', subHeading: 'Chenies', slug: 'the-red-lion' },
-      { name: 'The Red Lion', subHeading: 'Great Missenden', slug: 'the-red-lion-2' },
       { name: "The King's Arms", subHeading: 'Amersham', slug: 'the-kings-arms' },
     ]);
   });

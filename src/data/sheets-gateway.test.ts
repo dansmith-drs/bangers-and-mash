@@ -1,28 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RawSheetRow } from '@/domain/types';
 import { getVenues, sheetValuesToRawRows } from './sheets-gateway';
 
 describe('Google Sheets gateway seam', () => {
-  const originalSheetId = process.env.GOOGLE_SHEETS_ID;
-  const originalCreds = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
-
   afterEach(() => {
-    if (originalSheetId === undefined) {
-      delete process.env.GOOGLE_SHEETS_ID;
-    } else {
-      process.env.GOOGLE_SHEETS_ID = originalSheetId;
-    }
-
-    if (originalCreds === undefined) {
-      delete process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
-    } else {
-      process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS = originalCreds;
-    }
+    vi.unstubAllEnvs();
   });
 
   it('falls back cleanly to Buckinghamshire fixture data when Google Sheets credentials are unset', async () => {
-    delete process.env.GOOGLE_SHEETS_ID;
-    delete process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
+    vi.stubEnv('GOOGLE_SHEETS_ID', '');
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
 
     const result = await getVenues();
 
@@ -94,11 +81,11 @@ describe('Google Sheets gateway seam', () => {
     ]);
   });
 
-  it('maps both camelCase and title-cased Google Sheets header rows into RawSheetRow records', () => {
+  it('maps camelCase, title-cased, and single-word Google Sheets headers into RawSheetRow records', () => {
     const values = [
       [
         'Name',
-        'Sub Heading',
+        'Subheading',
         'Overall Rating',
         'Latitude',
         'Longitude',

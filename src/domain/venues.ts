@@ -88,6 +88,30 @@ export function parseVenuesFromRows(rows: RawSheetRow[]): Venue[] {
       };
     });
 
+  // Assign unique slugs in a rating-independent order so rating edits never swap permalinks
+  const slugOrder = [...parsed].sort((a, b) => {
+    const nameDiff = a.name.localeCompare(b.name, 'en-GB');
+    if (nameDiff !== 0) {
+      return nameDiff;
+    }
+    return a.subHeading.localeCompare(b.subHeading, 'en-GB');
+  });
+
+  const usedSlugs = new Set<string>();
+  const assignedSlugs = new Map<(typeof parsed)[number], string>();
+
+  for (const venue of slugOrder) {
+    const baseSlug = venue.slug;
+    let uniqueSlug = baseSlug;
+    let suffix = 2;
+    while (usedSlugs.has(uniqueSlug)) {
+      uniqueSlug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+    usedSlugs.add(uniqueSlug);
+    assignedSlugs.set(venue, uniqueSlug);
+  }
+
   parsed.sort((a, b) => {
     const ratingDiff = b.review.overallRating - a.review.overallRating;
     if (ratingDiff !== 0) {
@@ -100,7 +124,6 @@ export function parseVenuesFromRows(rows: RawSheetRow[]): Venue[] {
     return a.subHeading.localeCompare(b.subHeading, 'en-GB');
   });
 
-  const usedSlugs = new Set<string>();
   let currentRank = 1;
 
   return parsed.map((venue, index) => {
@@ -111,18 +134,9 @@ export function parseVenuesFromRows(rows: RawSheetRow[]): Venue[] {
       currentRank = index + 1;
     }
 
-    const baseSlug = venue.slug;
-    let uniqueSlug = baseSlug;
-    let suffix = 2;
-    while (usedSlugs.has(uniqueSlug)) {
-      uniqueSlug = `${baseSlug}-${suffix}`;
-      suffix += 1;
-    }
-    usedSlugs.add(uniqueSlug);
-
     return {
       ...venue,
-      slug: uniqueSlug,
+      slug: assignedSlugs.get(venue) ?? venue.slug,
       rank: currentRank,
     };
   });

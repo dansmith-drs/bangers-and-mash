@@ -1,7 +1,14 @@
 import { getVenues } from '@/data/sheets-gateway';
-import type { Venue } from '@/domain/types';
+import type { CriteriaKey, Venue } from '@/domain/types';
 
 export const revalidate = 300;
+
+const CRITERIA_LABELS: ReadonlyArray<{ key: CriteriaKey; label: string }> = [
+  { key: 'fare', label: 'Fare' },
+  { key: 'service', label: 'Service' },
+  { key: 'parking', label: 'Parking' },
+  { key: 'ambience', label: 'Ambience' },
+];
 
 function formatScore(score: number | null): string {
   if (score === null) {
@@ -54,30 +61,14 @@ function VenueRow({ venue }: { venue: Venue }) {
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-atlas-border pt-3 text-sm sm:grid-cols-4">
-        <div>
-          <dt className="text-umber-600">Fare</dt>
-          <dd className="tabular-nums font-semibold text-umber-900">
-            {formatScore(review.criteriaScores.fare)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-umber-600">Service</dt>
-          <dd className="tabular-nums font-semibold text-umber-900">
-            {formatScore(review.criteriaScores.service)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-umber-600">Parking</dt>
-          <dd className="tabular-nums font-semibold text-umber-900">
-            {formatScore(review.criteriaScores.parking)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-umber-600">Ambience</dt>
-          <dd className="tabular-nums font-semibold text-umber-900">
-            {formatScore(review.criteriaScores.ambience)}
-          </dd>
-        </div>
+        {CRITERIA_LABELS.map(({ key, label }) => (
+          <div key={key}>
+            <dt className="text-umber-600">{label}</dt>
+            <dd className="tabular-nums font-semibold text-umber-900">
+              {formatScore(review.criteriaScores[key])}
+            </dd>
+          </div>
+        ))}
       </dl>
 
       {review.reviewParagraphs[0] ? (

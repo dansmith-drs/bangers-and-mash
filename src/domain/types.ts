@@ -1,18 +1,24 @@
-export interface RawSheetRow {
-  name?: string | number | null;
-  subHeading?: string | number | null;
-  overallRating?: string | number | null;
-  latitude?: string | number | null;
-  longitude?: string | number | null;
-  websiteUrl?: string | number | null;
-  mainImageUrl?: string | number | null;
-  writtenReview?: string | number | null;
-  reviewDate?: string | number | null;
-  fareScore?: string | number | null;
-  serviceScore?: string | number | null;
-  parkingScore?: string | number | null;
-  ambienceScore?: string | number | null;
-}
+export const RAW_SHEET_COLUMNS = [
+  'name',
+  'subHeading',
+  'overallRating',
+  'latitude',
+  'longitude',
+  'websiteUrl',
+  'mainImageUrl',
+  'writtenReview',
+  'reviewDate',
+  'fareScore',
+  'serviceScore',
+  'parkingScore',
+  'ambienceScore',
+] as const;
+
+export type RawSheetColumn = (typeof RAW_SHEET_COLUMNS)[number];
+
+export type RawSheetRow = Partial<
+  Record<RawSheetColumn, string | number | null>
+>;
 
 export type CriteriaKey = 'fare' | 'service' | 'parking' | 'ambience';
 

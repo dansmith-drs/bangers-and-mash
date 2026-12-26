@@ -1,28 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import HomePage from './page';
 
 describe('HomePage (/)', () => {
-  const originalSheetId = process.env.GOOGLE_SHEETS_ID;
-  const originalCreds = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
-
   afterEach(() => {
-    if (originalSheetId === undefined) {
-      delete process.env.GOOGLE_SHEETS_ID;
-    } else {
-      process.env.GOOGLE_SHEETS_ID = originalSheetId;
-    }
-
-    if (originalCreds === undefined) {
-      delete process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
-    } else {
-      process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS = originalCreds;
-    }
+    vi.unstubAllEnvs();
   });
 
   it('renders the ranked list of venues from the spreadsheet data layer with tie-aware competition ranks', async () => {
-    delete process.env.GOOGLE_SHEETS_ID;
-    delete process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
+    vi.stubEnv('GOOGLE_SHEETS_ID', '');
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
 
     const element = await HomePage();
     render(element);
