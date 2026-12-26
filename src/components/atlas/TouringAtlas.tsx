@@ -1,7 +1,13 @@
 'use client';
 
-import { motion, type PanInfo, useReducedMotion } from 'motion/react';
+import {
+  motion,
+  type PanInfo,
+  useDragControls,
+  useReducedMotion,
+} from 'motion/react';
 import { useState } from 'react';
+import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
 import { AtlasMapCanvas } from './AtlasMapCanvas';
 import { SocietyMasthead } from './SocietyMasthead';
@@ -9,7 +15,7 @@ import { TouringIndexList } from './TouringIndexList';
 
 export interface TouringAtlasProps {
   venues: Venue[];
-  source: 'google-sheets' | 'fixture';
+  source: VenuesResult['source'];
 }
 
 const SHEET_SPRING = {
@@ -18,12 +24,16 @@ const SHEET_SPRING = {
   bounce: 0,
 };
 
+/** Desktop rail width (384px) + left inset (16px) + clearance (16px). */
+const DESKTOP_RAIL_HIDDEN_X = -416;
 const DRAG_COMMIT_THRESHOLD_PX = 64;
+const MOBILE_SHEET_DRAG_TRAVEL_PX = 360;
 
 export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const [isDesktopRailOpen, setIsDesktopRailOpen] = useState(true);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+  const mobileSheetDragControls = useDragControls();
 
   const venueCountLabel = `${venues.length} ${
     venues.length === 1 ? 'Venue' : 'Venues'
@@ -62,7 +72,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
                   ? 'Collapse Touring Index'
                   : 'Expand Touring Index'
               }
-              className="cursor-pointer rounded border border-brass-500/60 bg-enamel-800 px-2.5 py-1 text-xs font-semibold text-atlas-surface transition-[transform,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 enabled:active:scale-[0.96]"
+              className="cursor-pointer rounded border border-brass-500/60 bg-enamel-800 px-2.5 py-1 text-xs font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 enabled:active:scale-[0.96]"
             >
               {isDesktopRailOpen ? 'Hide index' : 'Show index'}
             </button>
@@ -71,9 +81,11 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
 
         <motion.aside
           aria-label="Touring Index"
+          aria-hidden={!isDesktopRailOpen}
+          inert={!isDesktopRailOpen}
           initial={false}
           animate={{
-            x: isDesktopRailOpen ? 0 : -416,
+            x: isDesktopRailOpen ? 0 : DESKTOP_RAIL_HIDDEN_X,
             opacity: isDesktopRailOpen ? 1 : 0,
           }}
           transition={
@@ -99,7 +111,13 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
       <motion.section
         aria-label="Mobile Touring Index"
         drag={prefersReducedMotion ? false : 'y'}
-        dragConstraints={{ top: 0, bottom: 0 }}
+        dragControls={mobileSheetDragControls}
+        dragListener={false}
+        dragConstraints={
+          isMobileSheetOpen
+            ? { top: 0, bottom: MOBILE_SHEET_DRAG_TRAVEL_PX }
+            : { top: -MOBILE_SHEET_DRAG_TRAVEL_PX, bottom: 0 }
+        }
         dragElastic={0.05}
         dragMomentum={false}
         onDragEnd={handleMobileDragEnd}
@@ -110,7 +128,14 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
         transition={prefersReducedMotion ? { duration: 0.15 } : SHEET_SPRING}
         className="absolute inset-x-0 bottom-0 z-20 flex h-[72dvh] flex-col rounded-t-2xl border-t border-atlas-border bg-atlas-surface shadow-2xl md:hidden"
       >
-        <div className="flex shrink-0 flex-col items-center border-b border-atlas-border px-4 pb-2.5 pt-2">
+        <div
+          onPointerDown={(event) => {
+            if (!prefersReducedMotion) {
+              mobileSheetDragControls.start(event);
+            }
+          }}
+          className="flex shrink-0 touch-none flex-col items-center border-b border-atlas-border px-4 pb-2.5 pt-2"
+        >
           <span
             aria-hidden="true"
             className="mb-2 h-1 w-10 rounded-full bg-umber-400/50"
@@ -124,7 +149,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
                 ? 'Collapse Touring Index sheet'
                 : 'Expand Touring Index sheet'
             }
-            className="flex w-full cursor-pointer items-center justify-between rounded-md px-1 py-1 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
+            className="flex w-full cursor-pointer items-center justify-between rounded-md px-1 py-1 text-left transition-[scale,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
           >
             <span className="font-display text-sm font-semibold text-umber-900">
               Touring Index
@@ -135,7 +160,11 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div
+          aria-hidden={!isMobileSheetOpen}
+          inert={!isMobileSheetOpen}
+          className="flex-1 overflow-y-auto"
+        >
           <TouringIndexList venues={venues} />
         </div>
       </motion.section>

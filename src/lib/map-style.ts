@@ -8,6 +8,10 @@ export const OPENFREEMAP_STYLE_URL =
 export const BUCKINGHAMSHIRE_CENTER: [number, number] = [-0.76, 51.66];
 export const DEFAULT_ZOOM = 10.2;
 
+/**
+ * Concrete hex values for MapLibre paint properties (which cannot read CSS var()).
+ * Keep in sync with `--color-atlas-*` and `--color-umber-*` in `src/app/globals.css`.
+ */
 export const CARTOGRAPHIC_PALETTE = {
   land: '#EAE6DC',
   water: '#CAD9D8',
@@ -20,13 +24,16 @@ export const CARTOGRAPHIC_PALETTE = {
   labelHalo: '#F5F2EB',
 } as const;
 
+export type MappableVenue = Venue & { latitude: number; longitude: number };
+
+export function hasCoordinates(venue: Venue): venue is MappableVenue {
+  return venue.latitude !== null && venue.longitude !== null;
+}
+
 export type LngLatBoundsTuple = [[number, number], [number, number]];
 
 export function computeVenueBounds(venues: Venue[]): LngLatBoundsTuple | null {
-  const coords = venues.filter(
-    (v): v is Venue & { latitude: number; longitude: number } =>
-      v.latitude !== null && v.longitude !== null
-  );
+  const coords = venues.filter(hasCoordinates);
 
   if (coords.length === 0) {
     return null;

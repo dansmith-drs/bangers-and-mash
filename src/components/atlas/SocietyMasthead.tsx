@@ -2,8 +2,17 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 
+function prefersReducedMotionSync(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function SocietyMasthead() {
-  const prefersReducedMotion = useReducedMotion();
+  const reducedMotionPreference = useReducedMotion();
+  const prefersReducedMotion =
+    reducedMotionPreference ?? prefersReducedMotionSync();
 
   const initialChunk = prefersReducedMotion
     ? { opacity: 0 }

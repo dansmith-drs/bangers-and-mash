@@ -1,7 +1,6 @@
 'use client';
 
 import * as maplibregl from 'maplibre-gl';
-import { useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Venue } from '@/domain/types';
@@ -10,6 +9,8 @@ import {
   BUCKINGHAMSHIRE_CENTER,
   computeVenueBounds,
   DEFAULT_ZOOM,
+  hasCoordinates,
+  type MappableVenue,
   OPENFREEMAP_STYLE_URL,
 } from '@/lib/map-style';
 import { VenuePlaque } from './VenuePlaque';
@@ -20,22 +21,26 @@ export interface AtlasMapCanvasProps {
 }
 
 interface MountedMarker {
-  venue: Venue;
+  venue: MappableVenue;
   element: HTMLDivElement;
+}
+
+const DESKTOP_RAIL_LEFT_PADDING_PX = 424;
+
+function matchesMediaQuery(query: string): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(query).matches;
 }
 
 export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const prefersReducedMotion = useReducedMotion();
   const [mountedMarkers, setMountedMarkers] = useState<MountedMarker[]>([]);
 
   const mappableVenues = useMemo(
-    () =>
-      venues.filter(
-        (v): v is Venue & { latitude: number; longitude: number } =>
-          v.latitude !== null && v.longitude !== null
-      ),
+    () => venues.filter(hasCoordinates),
     [venues]
   );
 
@@ -104,10 +109,20 @@ export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
 
     const bounds = computeVenueBounds(mappableVenues);
     if (bounds) {
+      const reduceMotion = matchesMediaQuery(
+        '(prefers-reduced-motion: reduce)'
+      );
+      const isDesktop = matchesMediaQuery('(min-width: 768px)');
+
       map.fitBounds(bounds, {
-        padding: { top: 88, right: 64, bottom: 120, left: 64 },
+        padding: {
+          top: 88,
+          right: 64,
+          bottom: 120,
+          left: isDesktop ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
+        },
         maxZoom: 11.5,
-        duration: prefersReducedMotion ? 0 : 450,
+        duration: reduceMotion ? 0 : 450,
       });
     }
 
@@ -116,7 +131,7 @@ export function AtlasMapCanvas({ venues, onSelectVenue }: AtlasMapCanvasProps) {
         marker.remove();
       }
     };
-  }, [mappableVenues, prefersReducedMotion]);
+  }, [mappableVenues]);
 
   return (
     <section

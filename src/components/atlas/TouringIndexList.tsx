@@ -22,7 +22,7 @@ export function TouringIndexList({
             <button
               type="button"
               onClick={() => onSelectVenue?.(venue)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-[scale,background-color] duration-150 ease-out hover:bg-atlas-paper focus-visible:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass-500 enabled:active:scale-[0.96]"
             >
               <div className="min-w-0">
                 <div className="flex items-baseline gap-2">
