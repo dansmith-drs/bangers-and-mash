@@ -20,6 +20,36 @@ function GitHubMark() {
   );
 }
 
+function AuthorCredit({
+  year,
+  className = '',
+}: {
+  year: number;
+  className?: string;
+}) {
+  return (
+    <span className={className}>
+      <span className="font-semibold text-umber-800">Dan Smith</span> &copy;{' '}
+      {year}
+    </span>
+  );
+}
+
+function RepositoryLink({ gapClass }: { gapClass: string }) {
+  return (
+    <a
+      href={REPOSITORY_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Bangers and Mash source code on GitHub"
+      className={`inline-flex items-center ${gapClass} font-medium text-umber-800 transition-colors duration-150 hover:text-enamel-900 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500`}
+    >
+      <GitHubMark />
+      <span>GitHub</span>
+    </a>
+  );
+}
+
 export function SiteFooter({
   variant = 'default',
   as = 'footer',
@@ -30,10 +60,7 @@ export function SiteFooter({
   if (variant === 'compact') {
     return (
       <Wrapper className="flex shrink-0 items-center justify-between gap-3 border-t border-atlas-border bg-atlas-paper px-3.5 py-2 text-xs text-umber-600">
-        <span className="truncate">
-          <span className="font-semibold text-umber-800">Dan Smith</span>{' '}
-          &copy; {year}
-        </span>
+        <AuthorCredit year={year} className="truncate" />
 
         <div className="flex shrink-0 items-center gap-3">
           <Link
@@ -42,16 +69,7 @@ export function SiteFooter({
           >
             Charter
           </Link>
-          <a
-            href={REPOSITORY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Bangers and Mash source code on GitHub"
-            className="inline-flex items-center gap-1 font-medium text-umber-800 transition-colors duration-150 hover:text-enamel-900 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500"
-          >
-            <GitHubMark />
-            <span>GitHub</span>
-          </a>
+          <RepositoryLink gapClass="gap-1" />
         </div>
       </Wrapper>
     );
@@ -86,20 +104,8 @@ export function SiteFooter({
           <span aria-hidden="true" className="text-atlas-border">
             |
           </span>
-          <span>
-            <span className="font-semibold text-umber-800">Dan Smith</span>{' '}
-            &copy; {year}
-          </span>
-          <a
-            href={REPOSITORY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Bangers and Mash source code on GitHub"
-            className="inline-flex items-center gap-1.5 font-medium text-umber-800 transition-colors duration-150 hover:text-enamel-900 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500"
-          >
-            <GitHubMark />
-            <span>GitHub</span>
-          </a>
+          <AuthorCredit year={year} />
+          <RepositoryLink gapClass="gap-1.5" />
         </div>
       </div>
     </Wrapper>

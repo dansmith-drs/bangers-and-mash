@@ -53,7 +53,7 @@ export async function generateMetadata({
     return {
       title: 'Review Not Found — Bangers and Mash',
       description:
-        'This venue review could not be found in Kevin and Roger’s Buckinghamshire touring record.',
+        'This Venue Review could not be found in Kevin and Roger’s Buckinghamshire touring record.',
       robots: {
         index: false,
         follow: false,
@@ -102,7 +102,7 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-atlas-paper text-umber-800">
-      <SiteHeader activePath="/reviews" />
+      <SiteHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-4">
@@ -245,7 +245,7 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
                 id="reviewers-verdict-heading"
                 className="font-display text-lg font-semibold text-umber-900"
               >
-                Kevin &amp; Roger’s Verdict
+                Kevin and Roger’s Verdict
               </h2>
 
               {venue.review.reviewParagraphs.length > 0 ? (

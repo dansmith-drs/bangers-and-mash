@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { CRITERIA_ITEMS } from '@/domain/review-format';
+import type { CriteriaKey } from '@/domain/types';
 
 export const metadata: Metadata = {
   title: 'Society Charter — Bangers and Mash',
@@ -17,36 +19,15 @@ export const metadata: Metadata = {
   },
 };
 
-const CRITERIA_CHARTER: ReadonlyArray<{
-  name: string;
-  scale: string;
-  description: string;
-}> = [
-  {
-    name: 'Fare',
-    scale: 'Out of 10',
-    description:
-      'The heart of the enterprise. Sausages with proper seasoning and crisp snap, mash whipped smooth with real butter rather than water or haste, and gravy of sufficient depth and body to unite the plate.',
-  },
-  {
-    name: 'Service',
-    scale: 'Out of 10',
-    description:
-      'The welcome at the bar, the promptness of the kitchen, and whether a midday plate of bangers and mash is treated with the quiet respect a classic British staple deserves.',
-  },
-  {
-    name: 'Parking',
-    scale: 'Out of 10',
-    description:
-      'Practical touring logistics across the shires: whether a motorist arriving down a Chilterns lane can park sensibly without mountaineering a verge, deciphering a hostile meter, or abandoning the car three streets away.',
-  },
-  {
-    name: 'Ambience',
-    scale: 'Out of 10',
-    description:
-      'The character of the room — lighting, warmth, seating comfort, and whether the Venue feels like somewhere one would gladly linger over a second pint once the plates are cleared.',
-  },
-];
+const CRITERIA_DESCRIPTIONS: Record<CriteriaKey, string> = {
+  fare: 'The heart of the enterprise. Sausages with proper seasoning and crisp snap, mash whipped smooth with real butter rather than water or haste, and gravy of sufficient depth and body to unite the plate.',
+  service:
+    'The welcome at the bar, the promptness of the kitchen, and whether a midday plate of bangers and mash is treated with the quiet respect a classic British staple deserves.',
+  parking:
+    'Practical touring logistics across the shires: whether a motorist arriving down a Chilterns lane can park sensibly without mountaineering a verge, deciphering a hostile meter, or abandoning the car three streets away.',
+  ambience:
+    'The character of the room — lighting, warmth, seating comfort, and whether the Venue feels like somewhere one would gladly linger over a second pint once the plates are cleared.',
+};
 
 export default function AboutPage() {
   return (
@@ -115,21 +96,21 @@ export default function AboutPage() {
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {CRITERIA_CHARTER.map((criterion) => (
+                {CRITERIA_ITEMS.map(({ key, label }) => (
                   <div
-                    key={criterion.name}
+                    key={key}
                     className="rounded-md border border-atlas-border bg-atlas-paper/75 p-4"
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display text-lg font-semibold text-umber-900">
-                        {criterion.name}
+                        {label}
                       </h3>
                       <span className="tabular-nums text-xs font-semibold text-enamel-700">
-                        {criterion.scale}
+                        Out of 10
                       </span>
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-umber-800">
-                      {criterion.description}
+                      {CRITERIA_DESCRIPTIONS[key]}
                     </p>
                   </div>
                 ))}

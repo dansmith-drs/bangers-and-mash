@@ -263,7 +263,7 @@ export function AtlasMapCanvas({
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-auto absolute right-3 top-28 z-10 flex items-center gap-2 rounded-md border border-brass-500/80 bg-enamel-950/95 px-3 py-1.5 text-xs text-atlas-surface shadow-lg md:top-4 ${
+          className={`pointer-events-auto absolute right-3 top-36 z-10 flex items-center gap-2 rounded-md border border-brass-500/80 bg-enamel-950/95 px-3 py-1.5 text-xs text-atlas-surface shadow-lg md:top-4 ${
             selectedVenue ? 'md:right-[27.5rem]' : 'md:right-4'
           }`}
         >

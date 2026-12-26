@@ -231,7 +231,7 @@ export function InspectionSheet({
           {/* Reviewers' verbatim writtenReview */}
           <div>
             <h3 className="font-display text-sm font-semibold text-umber-900">
-              Kevin &amp; Roger’s Verdict
+              Kevin and Roger’s Verdict
             </h3>
             {venue.review.reviewParagraphs.length > 0 ? (
               <div className="mt-2 space-y-3 text-sm leading-relaxed text-umber-800">
