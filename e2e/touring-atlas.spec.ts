@@ -1,11 +1,73 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-async function assertNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+function getIndexContainer(page: Page, isMobile: boolean): Locator {
+  return isMobile
+    ? page.getByRole('region', { name: /mobile touring index/i })
+    : page.getByRole('complementary', { name: /touring index/i });
+}
+
+async function openMobileIndexIfNeeded(page: Page, isMobile: boolean) {
+  if (!isMobile) {
+    return;
+  }
+  const expandButton = page.getByRole('button', {
+    name: /expand touring index sheet/i,
+  });
+  await expect(expandButton).toBeVisible();
+  await expandButton.click();
+}
+
+async function assertNoOverflowOrClipping(page: Page) {
+  const layoutIssues = await page.evaluate(() => {
+    const issues: string[] = [];
+    const viewportWidth = document.documentElement.clientWidth;
+
+    if (document.documentElement.scrollWidth > viewportWidth) {
+      issues.push(
+        `Document horizontal overflow: scrollWidth=${document.documentElement.scrollWidth} > clientWidth=${viewportWidth}`
+      );
+    }
+
+    const headings = document.querySelectorAll('h1, h2');
+    for (const heading of headings) {
+      const style = window.getComputedStyle(heading);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        continue;
+      }
+      const rect = heading.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        continue;
+      }
+      if (rect.right > viewportWidth + 1) {
+        issues.push(
+          `Heading "${heading.textContent?.trim()}" overflows viewport (${Math.round(rect.right)} > ${viewportWidth})`
+        );
+      }
+      if (heading.scrollWidth > heading.clientWidth + 1) {
+        issues.push(
+          `Heading "${heading.textContent?.trim()}" is horizontally clipped (${heading.scrollWidth} > ${heading.clientWidth})`
+        );
+      }
+    }
+
+    return issues;
+  });
+
+  expect(layoutIssues).toEqual([]);
+}
+
+async function tabUntilFocused(
+  page: Page,
+  target: Locator,
+  maxTabs = 40
+): Promise<boolean> {
+  for (let i = 0; i < maxTabs; i += 1) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate((el) => el === document.activeElement)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 test.describe('Touring Atlas E2E & Responsive Verification', () => {
@@ -18,7 +80,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
 
     await page.goto('/');
 
-    // Map-first layout with Buckinghamshire touring map & plaques
+    // Map-first layout with Buckinghamshire touring map & visible rating plaques
     const mapRegion = page.getByRole('region', {
       name: /buckinghamshire touring map/i,
     });
@@ -31,22 +93,12 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
       name: /the stag & huntsman/i,
     });
     await expect(stagPlaque).toBeVisible();
-    await expect(stagPlaque).toHaveAttribute('data-metric', 'overall');
+    await expect(stagPlaque).toContainText('9.2');
 
-    await assertNoHorizontalOverflow(page);
+    await assertNoOverflowOrClipping(page);
 
-    // Open mobile bottom sheet if on mobile; on desktop the rail is open by default
-    const indexContainer = isMobile
-      ? page.getByRole('region', { name: /mobile touring index/i })
-      : page.getByRole('complementary', { name: /touring index/i });
-
-    if (isMobile) {
-      const expandButton = page.getByRole('button', {
-        name: /expand touring index sheet/i,
-      });
-      await expect(expandButton).toBeVisible();
-      await expandButton.click();
-    }
+    const indexContainer = getIndexContainer(page, isMobile);
+    await openMobileIndexIfNeeded(page, isMobile);
 
     const venueList = indexContainer.getByRole('list', {
       name: /ranked venues/i,
@@ -56,20 +108,23 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await expect(listItems.first()).toContainText('#1');
     await expect(listItems.first()).toContainText('The Stag & Huntsman');
 
-    // Criteria sorting updates both the index order and map plaque lens
+    // Criteria sorting reorders the index and switches map plaques to the Parking score
     await indexContainer
       .getByRole('button', { name: /best parking/i })
       .click();
 
     await expect(listItems.first()).toContainText('The Polecat Inn');
-    await expect(
-      mapRegion.getByRole('button', { name: /the polecat inn/i })
-    ).toHaveAttribute('data-metric', 'parking');
+    const polecatPlaque = mapRegion.getByRole('button', {
+      name: /the polecat inn, parking score 9\.0 out of 10/i,
+    });
+    await expect(polecatPlaque).toContainText('Prk');
+    await expect(polecatPlaque).toContainText('9.0');
+    await expect(stagPlaque).toContainText('8.5');
 
     const lensStatus = mapRegion.getByRole('status');
     await expect(lensStatus).toContainText(/parking score/i);
 
-    // Reset lens via map status banner on desktop, or sort button on mobile
+    // Reset lens back to Overall Rating and verify plaque score reverts
     if (isMobile) {
       await indexContainer
         .getByRole('button', { name: /best rated/i })
@@ -77,7 +132,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     } else {
       await lensStatus.getByRole('button', { name: /^overall$/i }).click();
     }
-    await expect(stagPlaque).toHaveAttribute('data-metric', 'overall');
+    await expect(stagPlaque).toContainText('9.2');
 
     // Live search filters both index and map plaques, with clean empty-state recovery
     const searchInput = indexContainer.getByRole('searchbox', {
@@ -112,7 +167,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await expect(inspectionDialog).toContainText(
       /Tucked in the Hambleden valley/i
     );
-    await assertNoHorizontalOverflow(page);
+    await assertNoOverflowOrClipping(page);
 
     // Close via Close button and verify dismissal
     await inspectionDialog
@@ -121,11 +176,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await expect(inspectionDialog).toHaveCount(0);
 
     // Re-open and navigate to the dedicated /reviews/<slug> permalink
-    if (isMobile) {
-      await page
-        .getByRole('button', { name: /expand touring index sheet/i })
-        .click();
-    }
+    await openMobileIndexIfNeeded(page, isMobile);
     await indexContainer
       .getByRole('button', { name: /the stag & huntsman/i })
       .click();
@@ -143,7 +194,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await expect(
       page.getByText(/Tucked in the Hambleden valley/i)
     ).toBeVisible();
-    await assertNoHorizontalOverflow(page);
+    await assertNoOverflowOrClipping(page);
     expect(pageErrors).toEqual([]);
   });
 
@@ -159,7 +210,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await expect(
       page.getByRole('region', { name: /criteria scores/i })
     ).toBeVisible();
-    await assertNoHorizontalOverflow(page);
+    await assertNoOverflowOrClipping(page);
 
     // Direct 404 route and invalid review slug both render themed 404
     for (const missingPath of ['/404', '/reviews/not-a-real-venue']) {
@@ -167,7 +218,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
       expect(response?.status()).toBe(404);
       await expect(page.getByText('404')).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await assertNoHorizontalOverflow(page);
+      await assertNoOverflowOrClipping(page);
 
       await page
         .getByRole('main')
@@ -177,49 +228,66 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     }
   });
 
-  test('supports keyboard navigation and prefers-reduced-motion cleanly', async ({
+  test('supports real Tab keyboard navigation and respects prefers-reduced-motion', async ({
     page,
     isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    // Tab through primary header navigation and verify focus lands on a link
+    const reducedMotionActive = await page.evaluate(
+      () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    expect(reducedMotionActive).toBe(true);
+
+    // Traverse with real Tab presses to reach primary navigation
     const nav = page.getByRole('navigation', { name: /primary navigation/i });
     const charterLink = nav.getByRole('link', { name: /society charter/i });
-    await charterLink.focus();
-    await expect(charterLink).toBeFocused();
+    expect(await tabUntilFocused(page, charterLink, 20)).toBe(true);
 
-    // Open Inspection Sheet via keyboard Enter and dismiss via Escape
+    // Reach the Touring Index search input via Tab (expanding mobile sheet via keyboard first)
     if (isMobile) {
       const expandButton = page.getByRole('button', {
         name: /expand touring index sheet/i,
       });
-      await expandButton.focus();
+      expect(await tabUntilFocused(page, expandButton, 25)).toBe(true);
       await page.keyboard.press('Enter');
     }
 
-    const indexContainer = isMobile
-      ? page.getByRole('region', { name: /mobile touring index/i })
-      : page.getByRole('complementary', { name: /touring index/i });
-
-    const venueButton = indexContainer.getByRole('button', {
-      name: /the crown/i,
+    const indexContainer = getIndexContainer(page, isMobile);
+    const searchInput = indexContainer.getByRole('searchbox', {
+      name: /search venues by name/i,
     });
-    await venueButton.focus();
-    await expect(venueButton).toBeFocused();
+    expect(await tabUntilFocused(page, searchInput, 25)).toBe(true);
+
+    // Continue Tabbing to reach a Venue button and open the Inspection Sheet with Enter
+    const firstVenueButton = indexContainer
+      .getByRole('list', { name: /ranked venues/i })
+      .getByRole('button')
+      .first();
+    expect(await tabUntilFocused(page, firstVenueButton, 25)).toBe(true);
     await page.keyboard.press('Enter');
 
-    const dialog = page.getByRole('dialog', { name: /the crown/i });
+    const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+
+    // Under prefers-reduced-motion, the Inspection Sheet fades without slide transforms
+    const dialogTransform = await dialog.evaluate(
+      (el) => window.getComputedStyle(el).transform
+    );
+    expect(dialogTransform).toBe('none');
 
     const closeButton = dialog.getByRole('button', {
       name: /close inspection sheet/i,
     });
     await expect(closeButton).toBeFocused();
 
+    // Escape dismisses the sheet and returns focus cleanly
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await assertNoHorizontalOverflow(page);
+    if (!isMobile) {
+      await expect(firstVenueButton).toBeFocused();
+    }
+    await assertNoOverflowOrClipping(page);
   });
 });
