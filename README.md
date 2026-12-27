@@ -23,7 +23,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-When `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` are not set, the app automatically falls back to the local Buckinghamshire fixture dataset in `src/data/fixtures.ts`, so local development, builds, and automated tests run without production secrets. Likewise, when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are unset locally or in CI, the Society Charter (`/about`) **Ledger Readership** section uses deterministic fixture readership data from `src/data/analytics-gateway.ts` (and omits itself cleanly in deployed Vercel production if unset or unavailable).
+When `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` are not set, the app automatically falls back to the local Buckinghamshire fixture dataset in `src/data/fixtures.ts`, so local development, builds, and automated tests run without production secrets. Likewise, when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are unset locally or in CI, the Society Charter (`/about`) **Ledger Readership** section uses deterministic fixture readership data from `src/data/fixtures.ts` (and omits itself cleanly in deployed Vercel production if unset or unavailable).
 
 ### Connecting to the live Google Spreadsheet
 

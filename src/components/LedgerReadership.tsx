@@ -3,7 +3,7 @@ import {
   formatScore,
   getPlaqueTierClasses,
 } from '@/components/atlas/rating-tier';
-import type { LedgerReadership as LedgerReadershipData } from '@/data/analytics-gateway';
+import type { LedgerReadership as LedgerReadershipData } from '@/domain/readership';
 
 const NUMBER_FORMATTER = new Intl.NumberFormat('en-GB');
 
@@ -19,6 +19,55 @@ function formatSharePercent(sharePercent: number): string {
   return Number.isInteger(sharePercent)
     ? `${sharePercent}%`
     : `${sharePercent.toFixed(1)}%`;
+}
+
+interface CountryShareRowProps {
+  label: string;
+  visitors: number;
+  sharePercent: number;
+  muted?: boolean;
+}
+
+function CountryShareRow({
+  label,
+  visitors,
+  sharePercent,
+  muted = false,
+}: CountryShareRowProps) {
+  return (
+    <li className="py-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span
+          className={`min-w-0 text-sm font-medium ${
+            muted ? 'text-umber-600' : 'text-umber-800'
+          }`}
+        >
+          {label}
+        </span>
+        <span
+          className={`shrink-0 text-xs font-semibold tabular-nums ${
+            muted ? 'text-umber-600' : 'text-umber-700'
+          }`}
+        >
+          {formatCount(visitors)}{' '}
+          <span className={muted ? 'font-normal' : 'font-normal text-umber-600'}>
+            ({formatSharePercent(sharePercent)})
+          </span>
+        </span>
+      </div>
+      <div
+        aria-hidden="true"
+        className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-umber-200/75"
+      >
+        <div
+          style={{ width: `${sharePercent}%` }}
+          className={`h-full rounded-full ${
+            muted ? 'bg-umber-500' : 'bg-enamel-700'
+          }`}
+        />
+      </div>
+    </li>
+  );
 }
 
 export interface LedgerReadershipProps {
@@ -150,57 +199,25 @@ export function LedgerReadership({ readership }: LedgerReadershipProps) {
             className="divide-y divide-atlas-border/80 rounded-md border border-atlas-border bg-atlas-paper/75 px-4 py-1"
           >
             {topCountries.map((country) => (
-              <li key={country.code} className="py-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="min-w-0 text-sm font-medium text-umber-800">
-                    {country.name}
-                  </span>
-                  <span className="shrink-0 text-xs font-semibold tabular-nums text-umber-700">
-                    {formatCount(country.visitors)}{' '}
-                    <span className="font-normal text-umber-600">
-                      ({formatSharePercent(country.sharePercent)})
-                    </span>
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-umber-200/75"
-                >
-                  <div
-                    style={{ width: `${country.sharePercent}%` }}
-                    className="h-full rounded-full bg-enamel-700"
-                  />
-                </div>
-              </li>
+              <CountryShareRow
+                key={country.code}
+                label={country.name}
+                visitors={country.visitors}
+                sharePercent={country.sharePercent}
+              />
             ))}
 
             {elsewhere ? (
-              <li className="py-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="min-w-0 text-sm font-medium text-umber-600">
-                    Elsewhere ({elsewhere.countryCount}{' '}
-                    {elsewhere.countryCount === 1
-                      ? 'other country'
-                      : 'other countries'}
-                    )
-                  </span>
-                  <span className="shrink-0 text-xs font-semibold tabular-nums text-umber-600">
-                    {formatCount(elsewhere.visitors)}{' '}
-                    <span className="font-normal">
-                      ({formatSharePercent(elsewhere.sharePercent)})
-                    </span>
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-umber-200/75"
-                >
-                  <div
-                    style={{ width: `${elsewhere.sharePercent}%` }}
-                    className="h-full rounded-full bg-umber-500"
-                  />
-                </div>
-              </li>
+              <CountryShareRow
+                label={`Elsewhere (${elsewhere.countryCount} ${
+                  elsewhere.countryCount === 1
+                    ? 'other country'
+                    : 'other countries'
+                })`}
+                visitors={elsewhere.visitors}
+                sharePercent={elsewhere.sharePercent}
+                muted
+              />
             ) : null}
           </ol>
         </div>

@@ -1,5 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LedgerReadership } from '@/components/LedgerReadership';
+import { FIXTURE_SHEET_ROWS } from '@/data/fixtures';
+import { parseVenuesFromRows } from '@/domain/venues';
 import AboutPage, { metadata, revalidate } from './page';
 
 describe('AboutPage (/about — Society Charter)', () => {
@@ -154,5 +157,43 @@ describe('AboutPage (/about — Society Charter)', () => {
     expect(
       within(main).queryByRole('region', { name: /ledger readership/i })
     ).not.toBeInTheDocument();
+  });
+
+  it('renders fewer than 5 reviews and countries cleanly without placeholder rows or Elsewhere', () => {
+    const venues = parseVenuesFromRows(FIXTURE_SHEET_ROWS);
+
+    render(
+      <LedgerReadership
+        readership={{
+          source: 'vercel-analytics',
+          windowDays: 30,
+          totalVisitors: 42,
+          totalPageViews: 105,
+          totalCountries: 2,
+          topReviews: [
+            { venue: venues[0], views: 28 },
+            { venue: venues[1], views: 14 },
+          ],
+          topCountries: [
+            { code: 'GB', name: 'United Kingdom', visitors: 34, sharePercent: 81 },
+            { code: 'IE', name: 'Ireland', visitors: 8, sharePercent: 19 },
+          ],
+          elsewhere: null,
+        }}
+      />
+    );
+
+    const section = screen.getByRole('region', { name: /ledger readership/i });
+    expect(
+      within(
+        within(section).getByRole('list', { name: /most-read reviews/i })
+      ).getAllByRole('listitem')
+    ).toHaveLength(2);
+    expect(
+      within(
+        within(section).getByRole('list', { name: /where readers visit from/i })
+      ).getAllByRole('listitem')
+    ).toHaveLength(2);
+    expect(within(section).queryByText(/elsewhere/i)).not.toBeInTheDocument();
   });
 });

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RawAnalyticsSnapshot } from '@/domain/readership';
 import { parseVenuesFromRows } from '@/domain/venues';
 import {
+  fetchVercelAnalyticsUncached,
   getLedgerReadership,
-  type RawAnalyticsSnapshot,
+  type FetchLike,
 } from './analytics-gateway';
 import { FIXTURE_SHEET_ROWS } from './fixtures';
 
@@ -42,35 +44,142 @@ describe('Vercel Web Analytics gateway seam', () => {
     ).toBe(true);
   });
 
+  it('queries Vercel Web Analytics REST endpoints with by/limit/timeout parameters and parses live response payloads', async () => {
+    const requestedUrls: string[] = [];
+    const authHeaders: string[] = [];
+    const signals: Array<AbortSignal | null | undefined> = [];
+
+    const stubFetch: FetchLike = async (url, init) => {
+      requestedUrls.push(url);
+      authHeaders.push(
+        new Headers(init?.headers).get('Authorization') ?? ''
+      );
+      signals.push(init?.signal);
+
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith('/visits/count')) {
+        return new Response(
+          JSON.stringify({
+            version: 1,
+            data: { pageviews: 920, visitors: 310 },
+          }),
+          { status: 200 }
+        );
+      }
+      if (parsed.searchParams.get('by') === 'requestPath') {
+        return new Response(
+          JSON.stringify({
+            version: 1,
+            data: [
+              { requestPath: '/', pageviews: 400, visitors: 220 },
+              {
+                requestPath: '/reviews/the-stag-and-huntsman',
+                pageviews: 180,
+                visitors: 140,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (parsed.searchParams.get('by') === 'country') {
+        return new Response(
+          JSON.stringify({
+            version: 1,
+            data: [
+              { country: 'GB', pageviews: 700, visitors: 250 },
+              { country: 'US', pageviews: 220, visitors: 60 },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const result = await getLedgerReadership(fixtureVenues, () =>
+      fetchVercelAnalyticsUncached(
+        'test-token',
+        'prj_123',
+        'team_456',
+        stubFetch
+      )
+    );
+
+    expect(requestedUrls).toHaveLength(3);
+    expect(authHeaders).toEqual([
+      'Bearer test-token',
+      'Bearer test-token',
+      'Bearer test-token',
+    ]);
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+
+    const parsedUrls = requestedUrls.map((url) => new URL(url));
+    for (const parsed of parsedUrls) {
+      expect(parsed.searchParams.get('projectId')).toBe('prj_123');
+      expect(parsed.searchParams.get('teamId')).toBe('team_456');
+      expect(parsed.searchParams.get('since')).toBeTruthy();
+      expect(parsed.searchParams.get('until')).toBeTruthy();
+    }
+
+    const aggregateUrls = parsedUrls.filter((u) =>
+      u.pathname.endsWith('/visits/aggregate')
+    );
+    expect(aggregateUrls).toHaveLength(2);
+    expect(aggregateUrls.map((u) => u.searchParams.get('by')).sort()).toEqual([
+      'country',
+      'requestPath',
+    ]);
+    expect(
+      aggregateUrls.every((u) => u.searchParams.get('limit') === '100')
+    ).toBe(true);
+
+    expect(result).not.toBeNull();
+    expect(result?.source).toBe('vercel-analytics');
+    expect(result?.totalVisitors).toBe(310);
+    expect(result?.totalPageViews).toBe(920);
+    expect(result?.topReviews.map((r) => ({ slug: r.venue.slug, views: r.views }))).toEqual([
+      { slug: 'the-stag-and-huntsman', views: 180 },
+    ]);
+    expect(result?.topCountries).toEqual([
+      { code: 'GB', name: 'United Kingdom', visitors: 250, sharePercent: 80.6 },
+      { code: 'US', name: 'United States', visitors: 60, sharePercent: 19.4 },
+    ]);
+  });
+
   it('joins /reviews/<slug> paths against live Venues, normalizes and deduplicates paths, ignores unknown or non-review paths, and caps at Top 5', async () => {
     const snapshot: RawAnalyticsSnapshot = {
       totalVisitors: 500,
       totalPageViews: 1400,
       paths: [
-        { key: '/', total: 600, devices: 300 },
-        { key: '/about', total: 120, devices: 80 },
-        { key: '/reviews/deleted-pub', total: 450, devices: 200 },
-        { key: '/reviews/the-crown/', total: 80, devices: 60 },
-        { key: '/reviews/the-crown?utm_source=share', total: 45, devices: 30 },
-        { key: '/reviews/the-stag-and-huntsman', total: 210, devices: 170 },
+        { key: '/', pageviews: 600, visitors: 300 },
+        { key: '/about', pageviews: 120, visitors: 80 },
+        { key: '/reviews/deleted-venue', pageviews: 450, visitors: 200 },
+        { key: '/reviews/the-crown/', pageviews: 80, visitors: 60 },
+        {
+          key: '/reviews/the-crown?utm_source=share',
+          pageviews: 45,
+          visitors: 30,
+        },
+        { key: '/reviews/the-stag-and-huntsman', pageviews: 210, visitors: 170 },
         {
           key: '/reviews/the-royal-standard-of-england',
-          total: 125,
-          devices: 90,
+          pageviews: 125,
+          visitors: 90,
         },
-        { key: '/reviews/the-polecat-inn', total: 95, devices: 75 },
-        { key: '/reviews/the-kings-arms', total: 60, devices: 50 },
-        { key: '/reviews/the-shoulder-of-mutton', total: 40, devices: 35 },
-        { key: '/reviews/the-two-brewers', total: 20, devices: 15 },
+        { key: '/reviews/the-polecat-inn', pageviews: 95, visitors: 75 },
+        { key: '/reviews/the-kings-arms', pageviews: 60, visitors: 50 },
+        { key: '/reviews/the-shoulder-of-mutton', pageviews: 40, visitors: 35 },
+        { key: '/reviews/the-two-brewers', pageviews: 20, visitors: 15 },
       ],
-      countries: [{ key: 'GB', total: 1400, devices: 500 }],
+      countries: [{ key: 'GB', pageviews: 1400, visitors: 500 }],
     };
 
     const result = await getLedgerReadership(fixtureVenues, async () => snapshot);
 
     expect(result?.source).toBe('vercel-analytics');
     // The Crown has 80 + 45 = 125 views, tied with The Royal Standard of England (125).
-    // Both are Rank #2; tie-breaker orders alphabetically by Venue name (The Crown before The Royal Standard of England).
+    // Both are Rank #2; tie-breaker orders alphabetically by Venue name.
     expect(
       result?.topReviews.map((entry) => ({
         slug: entry.venue.slug,
@@ -89,20 +198,22 @@ describe('Vercel Web Analytics gateway seam', () => {
     const snapshot: RawAnalyticsSnapshot = {
       totalVisitors: 250,
       totalPageViews: 600,
-      paths: [{ key: '/reviews/the-stag-and-huntsman', total: 100, devices: 80 }],
+      paths: [
+        { key: '/reviews/the-stag-and-huntsman', pageviews: 100, visitors: 80 },
+      ],
       countries: [
-        { key: 'gb', total: 300, devices: 100 },
-        { key: 'US', total: 100, devices: 40 },
-        { key: 'AU', total: 60, devices: 20 },
-        { key: 'CA', total: 40, devices: 15 },
-        { key: 'IE', total: 30, devices: 10 },
-        { key: 'DE', total: 20, devices: 8 },
-        { key: 'FR', total: 15, devices: 5 },
-        { key: 'NZ', total: 5, devices: 2 },
-        { key: '', total: 30, devices: 20 },
-        { key: 'XX', total: 25, devices: 15 },
-        { key: 'ZZ', total: 10, devices: 10 },
-        { key: 'INVALID', total: 5, devices: 5 },
+        { key: 'gb', pageviews: 300, visitors: 100 },
+        { key: 'US', pageviews: 100, visitors: 40 },
+        { key: 'AU', pageviews: 60, visitors: 20 },
+        { key: 'CA', pageviews: 40, visitors: 15 },
+        { key: 'IE', pageviews: 30, visitors: 10 },
+        { key: 'DE', pageviews: 20, visitors: 8 },
+        { key: 'FR', pageviews: 15, visitors: 5 },
+        { key: 'NZ', pageviews: 5, visitors: 2 },
+        { key: '', pageviews: 30, visitors: 20 },
+        { key: 'XX', pageviews: 25, visitors: 15 },
+        { key: 'ZZ', pageviews: 10, visitors: 10 },
+        { key: 'INVALID', pageviews: 5, visitors: 5 },
       ],
     };
 
@@ -129,12 +240,12 @@ describe('Vercel Web Analytics gateway seam', () => {
       totalVisitors: 40,
       totalPageViews: 95,
       paths: [
-        { key: '/reviews/the-stag-and-huntsman', total: 30, devices: 22 },
-        { key: '/reviews/the-crown', total: 15, devices: 10 },
+        { key: '/reviews/the-stag-and-huntsman', pageviews: 30, visitors: 22 },
+        { key: '/reviews/the-crown', pageviews: 15, visitors: 10 },
       ],
       countries: [
-        { key: 'GB', total: 80, devices: 30 },
-        { key: 'IE', total: 15, devices: 10 },
+        { key: 'GB', pageviews: 80, visitors: 30 },
+        { key: 'IE', pageviews: 15, visitors: 10 },
       ],
     };
 
@@ -160,11 +271,21 @@ describe('Vercel Web Analytics gateway seam', () => {
     expect(result).toBeNull();
   });
 
-  it('fails closed without throwing when the upstream Vercel fetcher rejects or reports zero visits', async () => {
-    const failedResult = await getLedgerReadership(fixtureVenues, async () => {
-      throw new Error('Vercel Web Analytics request failed with status 402.');
+  it('fails closed without throwing when Vercel returns non-OK HTTP responses, rejects, or reports zero visits', async () => {
+    const nonOkFetch: FetchLike = async () =>
+      new Response(JSON.stringify({ error: 'Payment required' }), {
+        status: 402,
+      });
+
+    const nonOkResult = await getLedgerReadership(fixtureVenues, () =>
+      fetchVercelAnalyticsUncached('test-token', 'prj_123', undefined, nonOkFetch)
+    );
+    expect(nonOkResult).toBeNull();
+
+    const rejectedResult = await getLedgerReadership(fixtureVenues, async () => {
+      throw new Error('Network timeout');
     });
-    expect(failedResult).toBeNull();
+    expect(rejectedResult).toBeNull();
 
     const emptyResult = await getLedgerReadership(fixtureVenues, async () => ({
       totalVisitors: 0,

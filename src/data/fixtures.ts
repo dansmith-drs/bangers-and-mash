@@ -1,3 +1,4 @@
+import type { RawAnalyticsSnapshot } from '@/domain/readership';
 import type { RawSheetRow } from '@/domain/types';
 
 export const FIXTURE_SHEET_ROWS: RawSheetRow[] = [
@@ -114,3 +115,32 @@ export const FIXTURE_SHEET_ROWS: RawSheetRow[] = [
     ambienceScore: '7.2',
   },
 ];
+
+export const FIXTURE_ANALYTICS_SNAPSHOT: RawAnalyticsSnapshot = {
+  totalVisitors: 1248,
+  totalPageViews: 3892,
+  paths: [
+    { key: '/', pageviews: 1420, visitors: 820 },
+    { key: '/reviews/the-stag-and-huntsman', pageviews: 412, visitors: 318 },
+    {
+      key: '/reviews/the-royal-standard-of-england',
+      pageviews: 328,
+      visitors: 254,
+    },
+    { key: '/reviews/the-crown', pageviews: 276, visitors: 210 },
+    { key: '/reviews/the-polecat-inn', pageviews: 194, visitors: 152 },
+    { key: '/reviews/the-kings-arms', pageviews: 148, visitors: 118 },
+    { key: '/reviews/the-shoulder-of-mutton', pageviews: 96, visitors: 74 },
+    { key: '/about', pageviews: 215, visitors: 168 },
+  ],
+  countries: [
+    { key: 'GB', pageviews: 2890, visitors: 912 },
+    { key: 'US', pageviews: 420, visitors: 146 },
+    { key: 'AU', pageviews: 210, visitors: 74 },
+    { key: 'CA', pageviews: 145, visitors: 52 },
+    { key: 'IE', pageviews: 102, visitors: 34 },
+    { key: 'DE', pageviews: 54, visitors: 14 },
+    { key: 'FR', pageviews: 42, visitors: 10 },
+    { key: 'NZ', pageviews: 29, visitors: 6 },
+  ],
+};

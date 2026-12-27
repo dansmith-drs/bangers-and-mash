@@ -1,293 +1,67 @@
 import { unstable_cache } from 'next/cache';
+import {
+  ANALYTICS_WINDOW_DAYS,
+  shapeLedgerReadership,
+  toNonNegativeInt,
+  type LedgerReadership,
+  type RawAnalyticsAggregateRow,
+  type RawAnalyticsSnapshot,
+} from '@/domain/readership';
 import type { Venue } from '@/domain/types';
+import { FIXTURE_ANALYTICS_SNAPSHOT } from './fixtures';
 
 export const ANALYTICS_REVALIDATE_SECONDS = 1800;
-export const ANALYTICS_WINDOW_DAYS = 30;
 
-const MAX_TOP_REVIEWS = 5;
-const MAX_TOP_COUNTRIES = 5;
-const VERCEL_ANALYTICS_BASE_URL = 'https://api.vercel.com/v1/query/web-analytics';
-const INVALID_COUNTRY_CODES = new Set(['XX', 'ZZ', 'T1', 'UK']);
-
-export interface RawAnalyticsAggregateRow {
-  key: string;
-  total: number;
-  devices: number;
-}
-
-export interface RawAnalyticsSnapshot {
-  totalVisitors: number;
-  totalPageViews: number;
-  paths: RawAnalyticsAggregateRow[];
-  countries: RawAnalyticsAggregateRow[];
-}
+const ANALYTICS_FETCH_TIMEOUT_MS = 8000;
+const AGGREGATE_ROW_LIMIT = 100;
+const VERCEL_ANALYTICS_BASE_URL =
+  'https://api.vercel.com/v1/query/web-analytics';
 
 export type AnalyticsFetcher = () => Promise<RawAnalyticsSnapshot | null>;
+export type FetchLike = (
+  input: string,
+  init?: RequestInit
+) => Promise<Response>;
 
-export interface TopReadReview {
-  venue: Venue;
-  views: number;
+interface VercelCountPayload {
+  data?: {
+    pageviews?: number;
+    visitors?: number;
+  };
+  pageviews?: number;
+  visitors?: number;
 }
 
-export interface CountryReadership {
-  code: string;
-  name: string;
-  visitors: number;
-  sharePercent: number;
+interface VercelAggregateRow {
+  requestPath?: string;
+  country?: string;
+  key?: string;
+  pageviews?: number;
+  visitors?: number;
 }
 
-export interface ElsewhereReadership {
-  visitors: number;
-  sharePercent: number;
-  countryCount: number;
+interface VercelAggregatePayload {
+  data?: VercelAggregateRow[];
 }
-
-export interface LedgerReadership {
-  source: 'vercel-analytics' | 'fixture';
-  windowDays: number;
-  totalVisitors: number;
-  totalPageViews: number;
-  totalCountries: number;
-  topReviews: TopReadReview[];
-  topCountries: CountryReadership[];
-  elsewhere: ElsewhereReadership | null;
-}
-
-export const FIXTURE_ANALYTICS_SNAPSHOT: RawAnalyticsSnapshot = {
-  totalVisitors: 1248,
-  totalPageViews: 3892,
-  paths: [
-    { key: '/', total: 1420, devices: 820 },
-    { key: '/reviews/the-stag-and-huntsman', total: 412, devices: 318 },
-    { key: '/reviews/the-royal-standard-of-england', total: 328, devices: 254 },
-    { key: '/reviews/the-crown', total: 276, devices: 210 },
-    { key: '/reviews/the-polecat-inn', total: 194, devices: 152 },
-    { key: '/reviews/the-kings-arms', total: 148, devices: 118 },
-    { key: '/reviews/the-shoulder-of-mutton', total: 96, devices: 74 },
-    { key: '/about', total: 215, devices: 168 },
-  ],
-  countries: [
-    { key: 'GB', total: 2890, devices: 912 },
-    { key: 'US', total: 420, devices: 146 },
-    { key: 'AU', total: 210, devices: 74 },
-    { key: 'CA', total: 145, devices: 52 },
-    { key: 'IE', total: 102, devices: 34 },
-    { key: 'DE', total: 54, devices: 14 },
-    { key: 'FR', total: 42, devices: 10 },
-    { key: 'NZ', total: 29, devices: 6 },
-  ],
-};
 
 function isDeployedProduction(): boolean {
   return process.env.NODE_ENV === 'production' && Boolean(process.env.VERCEL);
 }
 
-function toNonNegativeInt(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    return 0;
-  }
-  return Math.round(value);
-}
-
-function extractReviewSlug(rawPath: string): string | null {
-  const withoutQueryOrHash = rawPath.split(/[?#]/, 1)[0]?.trim() ?? '';
-  const normalized = withoutQueryOrHash.replace(/\/+$/, '');
-  const match = /^\/reviews\/([^/]+)$/.exec(normalized);
-  if (!match) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
-
-let cachedRegionDisplayNames: Intl.DisplayNames | null = null;
-
-function getRegionDisplayNames(): Intl.DisplayNames {
-  if (!cachedRegionDisplayNames) {
-    cachedRegionDisplayNames = new Intl.DisplayNames(['en-GB'], {
-      type: 'region',
-    });
-  }
-  return cachedRegionDisplayNames;
-}
-
-function resolveCountryName(rawCode: string): { code: string; name: string } | null {
-  const code = rawCode.trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(code) || INVALID_COUNTRY_CODES.has(code)) {
-    return null;
-  }
-
-  try {
-    const name = getRegionDisplayNames().of(code);
-    if (!name || name.toUpperCase() === code || /unknown region/i.test(name)) {
-      return null;
-    }
-    return { code, name };
-  } catch {
-    return null;
-  }
-}
-
-function computeSharePercent(part: number, total: number): number {
-  if (total <= 0 || part <= 0) {
-    return 0;
-  }
-  return Math.min(100, Math.round((part / total) * 1000) / 10);
-}
-
-function shapeLedgerReadership(
-  snapshot: RawAnalyticsSnapshot,
-  venues: Venue[],
-  source: 'vercel-analytics' | 'fixture'
-): LedgerReadership | null {
-  const totalVisitors = toNonNegativeInt(snapshot.totalVisitors);
-  const totalPageViews = toNonNegativeInt(snapshot.totalPageViews);
-
-  if (totalVisitors <= 0) {
-    return null;
-  }
-
-  const venueBySlug = new Map(venues.map((venue) => [venue.slug, venue]));
-  const reviewViewsBySlug = new Map<string, number>();
-
-  for (const row of snapshot.paths) {
-    const slug = extractReviewSlug(row.key);
-    if (!slug || !venueBySlug.has(slug)) {
-      continue;
-    }
-    const views = toNonNegativeInt(row.total);
-    if (views <= 0) {
-      continue;
-    }
-    reviewViewsBySlug.set(slug, (reviewViewsBySlug.get(slug) ?? 0) + views);
-  }
-
-  const topReviews: TopReadReview[] = Array.from(reviewViewsBySlug.entries())
-    .map(([slug, views]) => ({
-      venue: venueBySlug.get(slug)!,
-      views,
-    }))
-    .sort((a, b) => {
-      if (b.views !== a.views) {
-        return b.views - a.views;
-      }
-      if (a.venue.rank !== b.venue.rank) {
-        return a.venue.rank - b.venue.rank;
-      }
-      return a.venue.name.localeCompare(b.venue.name);
-    })
-    .slice(0, MAX_TOP_REVIEWS);
-
-  const countryTotals = new Map<string, { name: string; visitors: number }>();
-
-  for (const row of snapshot.countries) {
-    const resolved = resolveCountryName(row.key);
-    if (!resolved) {
-      continue;
-    }
-    const visitors = toNonNegativeInt(row.devices);
-    if (visitors <= 0) {
-      continue;
-    }
-    const existing = countryTotals.get(resolved.code);
-    if (existing) {
-      existing.visitors += visitors;
-    } else {
-      countryTotals.set(resolved.code, {
-        name: resolved.name,
-        visitors,
-      });
-    }
-  }
-
-  const sortedCountries = Array.from(countryTotals.entries())
-    .map(([code, entry]) => ({
-      code,
-      name: entry.name,
-      visitors: entry.visitors,
-    }))
-    .sort((a, b) => {
-      if (b.visitors !== a.visitors) {
-        return b.visitors - a.visitors;
-      }
-      return a.name.localeCompare(b.name);
-    });
-
-  const totalCountryVisitors = sortedCountries.reduce(
-    (sum, item) => sum + item.visitors,
-    0
-  );
-
-  const topCountries: CountryReadership[] = sortedCountries
-    .slice(0, MAX_TOP_COUNTRIES)
-    .map((item) => ({
-      code: item.code,
-      name: item.name,
-      visitors: item.visitors,
-      sharePercent: computeSharePercent(item.visitors, totalCountryVisitors),
-    }));
-
-  const remainingCountries = sortedCountries.slice(MAX_TOP_COUNTRIES);
-  const elsewhereVisitors = remainingCountries.reduce(
-    (sum, item) => sum + item.visitors,
-    0
-  );
-
-  const elsewhere: ElsewhereReadership | null =
-    remainingCountries.length > 0
-      ? {
-          visitors: elsewhereVisitors,
-          sharePercent: computeSharePercent(
-            elsewhereVisitors,
-            totalCountryVisitors
-          ),
-          countryCount: remainingCountries.length,
-        }
-      : null;
-
-  return {
-    source,
-    windowDays: ANALYTICS_WINDOW_DAYS,
-    totalVisitors,
-    totalPageViews,
-    totalCountries: sortedCountries.length,
-    topReviews,
-    topCountries,
-    elsewhere,
-  };
-}
-
-interface VercelCountResponse {
-  total?: number;
-  devices?: number;
-  pageViews?: number;
-  visitors?: number;
-}
-
-interface VercelAggregateResponse {
-  data?: Array<{
-    key?: string;
-    total?: number;
-    devices?: number;
-  }>;
-}
-
 async function fetchVercelEndpoint<T>(
   endpoint: string,
   params: URLSearchParams,
-  token: string
+  token: string,
+  fetchFn: FetchLike
 ): Promise<T> {
-  const response = await fetch(
+  const response = await fetchFn(
     `${VERCEL_ANALYTICS_BASE_URL}/${endpoint}?${params.toString()}`,
     {
       headers: {
         Authorization: `Bearer ${token}`,
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(ANALYTICS_FETCH_TIMEOUT_MS),
     }
   );
 
@@ -301,26 +75,33 @@ async function fetchVercelEndpoint<T>(
 }
 
 function normalizeAggregateRows(
-  payload: VercelAggregateResponse
+  payload: VercelAggregatePayload,
+  dimension: 'requestPath' | 'country'
 ): RawAnalyticsAggregateRow[] {
   if (!Array.isArray(payload.data)) {
     return [];
   }
-  return payload.data
-    .filter((row): row is { key: string; total?: number; devices?: number } =>
-      typeof row?.key === 'string'
-    )
-    .map((row) => ({
-      key: row.key,
-      total: toNonNegativeInt(row.total),
-      devices: toNonNegativeInt(row.devices),
-    }));
+
+  const rows: RawAnalyticsAggregateRow[] = [];
+  for (const row of payload.data) {
+    const rawKey = row?.[dimension] ?? row?.key;
+    if (typeof rawKey !== 'string') {
+      continue;
+    }
+    rows.push({
+      key: rawKey,
+      pageviews: toNonNegativeInt(row.pageviews),
+      visitors: toNonNegativeInt(row.visitors),
+    });
+  }
+  return rows;
 }
 
-async function fetchVercelAnalyticsUncached(
+export async function fetchVercelAnalyticsUncached(
   token: string,
   projectId: string,
-  teamId?: string
+  teamId?: string,
+  fetchFn: FetchLike = fetch
 ): Promise<RawAnalyticsSnapshot> {
   const until = new Date();
   const since = new Date(
@@ -337,34 +118,43 @@ async function fetchVercelAnalyticsUncached(
   }
 
   const pathsParams = new URLSearchParams(baseParams);
-  pathsParams.set('groupBy', 'requestPath');
+  pathsParams.set('by', 'requestPath');
+  pathsParams.set('limit', String(AGGREGATE_ROW_LIMIT));
 
   const countriesParams = new URLSearchParams(baseParams);
-  countriesParams.set('groupBy', 'country');
+  countriesParams.set('by', 'country');
+  countriesParams.set('limit', String(AGGREGATE_ROW_LIMIT));
 
   const [countPayload, pathsPayload, countriesPayload] = await Promise.all([
-    fetchVercelEndpoint<VercelCountResponse>('visits/count', baseParams, token),
-    fetchVercelEndpoint<VercelAggregateResponse>(
+    fetchVercelEndpoint<VercelCountPayload>(
+      'visits/count',
+      baseParams,
+      token,
+      fetchFn
+    ),
+    fetchVercelEndpoint<VercelAggregatePayload>(
       'visits/aggregate',
       pathsParams,
-      token
+      token,
+      fetchFn
     ),
-    fetchVercelEndpoint<VercelAggregateResponse>(
+    fetchVercelEndpoint<VercelAggregatePayload>(
       'visits/aggregate',
       countriesParams,
-      token
+      token,
+      fetchFn
     ),
   ]);
 
   return {
     totalVisitors: toNonNegativeInt(
-      countPayload.devices ?? countPayload.visitors
+      countPayload.data?.visitors ?? countPayload.visitors
     ),
     totalPageViews: toNonNegativeInt(
-      countPayload.total ?? countPayload.pageViews
+      countPayload.data?.pageviews ?? countPayload.pageviews
     ),
-    paths: normalizeAggregateRows(pathsPayload),
-    countries: normalizeAggregateRows(countriesPayload),
+    paths: normalizeAggregateRows(pathsPayload, 'requestPath'),
+    countries: normalizeAggregateRows(countriesPayload, 'country'),
   };
 }
 
