@@ -7,7 +7,7 @@ import {
   useReducedMotion,
 } from 'motion/react';
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
 import {
   formatReviewDate,
@@ -50,7 +50,27 @@ export function InspectionSheet({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const sheetDragControls = useDragControls();
-  const isDesktop = isDesktopViewport();
+  const [isDesktop, setIsDesktop] = useState(isDesktopViewport);
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches);
+    };
+
+    setIsDesktop(mediaQuery.matches);
+    mediaQuery.addEventListener?.('change', handleViewportChange);
+    return () => {
+      mediaQuery.removeEventListener?.('change', handleViewportChange);
+    };
+  }, []);
 
   useEffect(() => {
     closeButtonRef.current?.focus();
@@ -116,6 +136,7 @@ export function InspectionSheet({
         dragConstraints={{ top: 0, bottom: 400 }}
         dragElastic={{ top: 0.04, bottom: 0.12 }}
         dragMomentum={false}
+        dragSnapToOrigin
         onDragEnd={handleMobileSheetDragEnd}
         initial={
           prefersReducedMotion

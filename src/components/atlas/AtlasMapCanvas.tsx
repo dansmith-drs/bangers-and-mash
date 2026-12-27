@@ -43,12 +43,47 @@ const DESKTOP_RAIL_LEFT_PADDING_PX = 424;
 const DESKTOP_SHEET_RIGHT_PADDING_PX = 448;
 const SELECTED_VENUE_MIN_ZOOM = 12.2;
 const GLIDE_DURATION_MS = 650;
+const FIT_BOUNDS_MAX_ZOOM = 11.5;
+const FIT_BOUNDS_DURATION_MS = 450;
 
 function matchesMediaQuery(query: string): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
   }
   return window.matchMedia(query).matches;
+}
+
+function fitMapToVenues(
+  map: maplibregl.Map,
+  venues: readonly Venue[],
+  options: { isDesktopRailOpen: boolean; hasOpenSheet: boolean }
+): boolean {
+  const bounds = computeVenueBounds([...venues]);
+  if (!bounds) {
+    return false;
+  }
+
+  const reduceMotion = matchesMediaQuery('(prefers-reduced-motion: reduce)');
+  const isDesktop = matchesMediaQuery('(min-width: 768px)');
+
+  map.fitBounds(bounds, {
+    padding: {
+      top: 88,
+      right:
+        isDesktop && options.hasOpenSheet
+          ? DESKTOP_SHEET_RIGHT_PADDING_PX
+          : 64,
+      bottom: 120,
+      left:
+        isDesktop && options.isDesktopRailOpen
+          ? DESKTOP_RAIL_LEFT_PADDING_PX
+          : 48,
+    },
+    maxZoom: FIT_BOUNDS_MAX_ZOOM,
+    duration: reduceMotion ? 0 : FIT_BOUNDS_DURATION_MS,
+  });
+
+  return true;
 }
 
 export function AtlasMapCanvas({
@@ -192,24 +227,13 @@ export function AtlasMapCanvas({
     setMountedMarkers(nextMounted);
 
     if (!hasFittedInitialBoundsRef.current) {
-      const bounds = computeVenueBounds(mappableVenues);
-      if (bounds) {
+      if (
+        fitMapToVenues(map, mappableVenues, {
+          isDesktopRailOpen: true,
+          hasOpenSheet: false,
+        })
+      ) {
         hasFittedInitialBoundsRef.current = true;
-        const reduceMotion = matchesMediaQuery(
-          '(prefers-reduced-motion: reduce)'
-        );
-        const isDesktop = matchesMediaQuery('(min-width: 768px)');
-
-        map.fitBounds(bounds, {
-          padding: {
-            top: 88,
-            right: 64,
-            bottom: 120,
-            left: isDesktop ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
-          },
-          maxZoom: 11.5,
-          duration: reduceMotion ? 0 : 450,
-        });
       }
     }
   }, [mappableVenues]);
@@ -273,23 +297,13 @@ export function AtlasMapCanvas({
 
   const handleFitCounty = useCallback(() => {
     const map = mapRef.current;
-    const bounds = computeVenueBounds(mappableVenues);
-    if (!map || !bounds) {
+    if (!map) {
       return;
     }
 
-    const reduceMotion = matchesMediaQuery('(prefers-reduced-motion: reduce)');
-    const isDesktop = matchesMediaQuery('(min-width: 768px)');
-
-    map.fitBounds(bounds, {
-      padding: {
-        top: 88,
-        right: isDesktop && selectedVenue ? DESKTOP_SHEET_RIGHT_PADDING_PX : 64,
-        bottom: 120,
-        left: isDesktop && isDesktopRailOpen ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
-      },
-      maxZoom: 11.5,
-      duration: reduceMotion ? 0 : 450,
+    fitMapToVenues(map, mappableVenues, {
+      isDesktopRailOpen,
+      hasOpenSheet: selectedVenue !== null,
     });
   }, [mappableVenues, isDesktopRailOpen, selectedVenue]);
 

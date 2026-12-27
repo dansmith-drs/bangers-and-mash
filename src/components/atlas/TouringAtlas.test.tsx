@@ -963,6 +963,25 @@ describe('TouringAtlas', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+
+    // Mobile Touring Index search and sort also sync URL query params via replaceState
+    fireEvent.click(
+      screen.getByRole('button', { name: /^expand touring index sheet$/i })
+    );
+    const mobileSheet = screen.getByRole('region', {
+      name: /mobile touring index/i,
+    });
+    const mobileSearch = within(mobileSheet).getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    fireEvent.change(mobileSearch, { target: { value: 'Marlow' } });
+    fireEvent.click(
+      within(mobileSheet).getByRole('button', { name: /^best ambience$/i })
+    );
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('Marlow');
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe(
+      'ambience-desc'
+    );
   });
 
   it('refits the map camera to visible mappable Venues via Fit county (respecting reduced motion) and shifts map controls when Inspection Sheet is open', () => {
