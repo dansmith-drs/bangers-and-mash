@@ -12,6 +12,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
 import {
+  computeCriteriaAverages,
   filterAndSortVenues,
   type VenueSortMode,
 } from '@/domain/venue-query';
@@ -120,6 +121,11 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const visibleVenues = useMemo(
     () => filterAndSortVenues(venues, { query: searchQuery, sortMode }),
     [venues, searchQuery, sortMode]
+  );
+
+  const countyAverages = useMemo(
+    () => computeCriteriaAverages(venues),
+    [venues]
   );
 
   const selectedVenue =
@@ -360,6 +366,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
             key="inspection-sheet"
             venue={selectedVenue}
             totalVenues={venues.length}
+            countyAverages={countyAverages}
             onClose={handleCloseInspectionSheet}
           />
         ) : null}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_SHEET_ROWS } from '@/data/fixtures';
 import type { RawSheetRow } from './types';
 import {
+  computeCriteriaAverages,
   filterAndSortVenues,
   getActiveVenueLens,
   getVenueLensScore,
@@ -20,7 +21,32 @@ describe('filterAndSortVenues', () => {
     expect(result.map((v) => v.name)).toEqual(['The Crown']);
   });
 
-  it('returns an empty list when no venue names match the query', () => {
+  it('filters venues case-insensitively by town or village in subHeading', () => {
+    const marlow = filterAndSortVenues(fixtureVenues, {
+      query: '  marlow ',
+      sortMode: 'overall-desc',
+    });
+    expect(marlow.map((v) => v.name)).toEqual(['The Two Brewers']);
+
+    const amersham = filterAndSortVenues(fixtureVenues, {
+      query: 'OLD AMERSHAM',
+      sortMode: 'overall-desc',
+    });
+    expect(amersham.map((v) => v.name)).toEqual(['The King’s Arms']);
+
+    const bucks = filterAndSortVenues(fixtureVenues, {
+      query: 'buckinghamshire',
+      sortMode: 'overall-desc',
+    });
+    expect(bucks.map((v) => v.name)).toEqual([
+      'The Stag & Huntsman',
+      'The Crown',
+      'The Shoulder of Mutton',
+      'The Two Brewers',
+    ]);
+  });
+
+  it('returns an empty list when neither venue name nor town matches the query', () => {
     const result = filterAndSortVenues(fixtureVenues, {
       query: 'The Nonexistent Tavern',
       sortMode: 'overall-desc',
@@ -203,5 +229,56 @@ describe('getActiveVenueLens and getVenueLensScore', () => {
       });
       expect(getVenueLensScore(stag, sortMode)).toBe(9.2);
     }
+  });
+});
+
+describe('computeCriteriaAverages', () => {
+  const fixtureVenues = parseVenuesFromRows(FIXTURE_SHEET_ROWS);
+
+  it('computes county-average criteria scores excluding null values from each criterion denominator', () => {
+    const averages = computeCriteriaAverages(fixtureVenues);
+
+    // Parking has 6 recorded values (King's Arms is null): 46.0 / 6 = 7.666... -> 7.7
+    expect(averages).toEqual({
+      fare: 8,
+      service: 8.1,
+      parking: 7.7,
+      ambience: 8.4,
+    });
+  });
+
+  it('returns null for criteria with no recorded scores and for an empty venue list', () => {
+    expect(computeCriteriaAverages([])).toEqual({
+      fare: null,
+      service: null,
+      parking: null,
+      ambience: null,
+    });
+
+    const partialVenues = parseVenuesFromRows([
+      {
+        name: 'First Inn',
+        overallRating: '8.0',
+        fareScore: '8.5',
+        serviceScore: '',
+        parkingScore: '',
+        ambienceScore: '7.0',
+      },
+      {
+        name: 'Second Inn',
+        overallRating: '7.5',
+        fareScore: '7.5',
+        serviceScore: '',
+        parkingScore: '',
+        ambienceScore: '',
+      },
+    ]);
+
+    expect(computeCriteriaAverages(partialVenues)).toEqual({
+      fare: 8,
+      service: null,
+      parking: null,
+      ambience: 7,
+    });
   });
 });

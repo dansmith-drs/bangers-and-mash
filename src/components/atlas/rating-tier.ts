@@ -48,10 +48,20 @@ const PLAQUE_TAIL_CLASSES: Record<RatingTier, string> = {
   low: 'border-t-umber-900',
 };
 
+const SCORE_BAR_TIER_CLASSES: Record<RatingTier, string> = {
+  top: 'bg-brass-500',
+  mid: 'bg-enamel-700',
+  low: 'bg-umber-600',
+};
+
 export function getPlaqueTierClasses(score: number | null): string {
   return PLAQUE_TIER_CLASSES[getRatingTier(score)];
 }
 
 export function getPlaqueTailClasses(score: number | null): string {
   return PLAQUE_TAIL_CLASSES[getRatingTier(score)];
+}
+
+export function getScoreBarTierClasses(score: number | null): string {
+  return SCORE_BAR_TIER_CLASSES[getRatingTier(score)];
 }

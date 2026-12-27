@@ -669,4 +669,155 @@ describe('TouringAtlas', () => {
     });
     expect(polecatPlaqueAfter).toBe(polecatPlaqueBefore);
   });
+
+  it('searches Venues by town or village with clear placeholder and zero-result recovery', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    expect(searchInput).toHaveAttribute(
+      'placeholder',
+      'Search Venues by name or town…'
+    );
+
+    fireEvent.change(searchInput, { target: { value: 'Marlow' } });
+
+    const list = within(desktopRail).getByRole('list', {
+      name: /ranked venues/i,
+    });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]).getByText('The Two Brewers')).toBeInTheDocument();
+    expect(
+      within(mapRegion).getByRole('button', { name: /the two brewers/i })
+    ).toBeInTheDocument();
+    expect(
+      within(mapRegion).queryByRole('button', { name: /the stag & huntsman/i })
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: 'Nowhereville' } });
+    expect(
+      within(desktopRail).getByText(/venue or town matching that search/i)
+    ).toBeInTheDocument();
+  });
+
+  it('renders compact single-line criteria lens labels and clarifies overall rank when a criterion lens is active', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    // Visible chip labels are compact so all four fit on one row, while accessible names stay descriptive
+    const fareButton = within(desktopRail).getByRole('button', {
+      name: /^best fare$/i,
+    });
+    const ambienceButton = within(desktopRail).getByRole('button', {
+      name: /^best ambience$/i,
+    });
+    const serviceButton = within(desktopRail).getByRole('button', {
+      name: /^best service$/i,
+    });
+    const parkingButton = within(desktopRail).getByRole('button', {
+      name: /^best parking$/i,
+    });
+
+    expect(fareButton).toHaveTextContent(/^Fare$/);
+    expect(ambienceButton).toHaveTextContent(/^Ambience$/);
+    expect(serviceButton).toHaveTextContent(/^Service$/);
+    expect(parkingButton).toHaveTextContent(/^Parking$/);
+
+    // Activate Parking lens: top entry (#4 overall) clearly signals its Overall Rank
+    fireEvent.click(parkingButton);
+
+    const list = within(desktopRail).getByRole('list', {
+      name: /ranked venues/i,
+    });
+    const firstItem = within(list).getAllByRole('listitem')[0];
+    expect(within(firstItem).getByText('The Polecat Inn')).toBeInTheDocument();
+    const overallRankBadge = within(firstItem).getByLabelText(
+      /overall rank #4/i
+    );
+    expect(overallRankBadge).toHaveTextContent(/overall #4/i);
+  });
+
+  it('renders tier-coloured Criteria Scores bars with stable county-average ticks in the Inspection Sheet', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    // Filter the index to a single venue first to prove county averages stay based on ALL recorded venues
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    fireEvent.change(searchInput, { target: { value: 'Marlow' } });
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the two brewers/i })
+    );
+
+    const sheet = screen.getByRole('dialog', { name: /the two brewers/i });
+    expect(
+      within(sheet).getByText(/tick marks county average/i)
+    ).toBeInTheDocument();
+
+    // Two Brewers: fare 6.2 (low), service 6.8 (low), parking 5.5 (low), ambience 7.2 (mid)
+    // County averages across all 7 venues: fare 8.0, service 8.1, parking 7.7 (6 recorded), ambience 8.4
+    expect(
+      within(sheet).getByLabelText(
+        /fare score 6\.2 out of 10, county average 8\.0/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByLabelText(
+        /parking score 5\.5 out of 10, county average 7\.7/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByLabelText(
+        /ambience score 7\.2 out of 10, county average 8\.4/i
+      )
+    ).toBeInTheDocument();
+
+    const fareBar = sheet.querySelector('[data-criteria-bar="fare"]');
+    const ambienceBar = sheet.querySelector('[data-criteria-bar="ambience"]');
+    expect(fareBar).toHaveAttribute('data-tier', 'low');
+    expect(ambienceBar).toHaveAttribute('data-tier', 'mid');
+
+    const parkingTick = sheet.querySelector('[data-benchmark-tick="parking"]');
+    expect(parkingTick).toHaveAttribute('data-average', '7.7');
+
+    // Clear search and switch to top-tier and missing-score venues
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^clear search$/i })
+    );
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+    expect(
+      sheet.querySelector('[data-criteria-bar="fare"]')
+    ).toHaveAttribute('data-tier', 'top');
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the king’s arms/i })
+    );
+    expect(
+      sheet.querySelector('[data-criteria-bar="parking"]')
+    ).toHaveAttribute('data-tier', 'unrecorded');
+    expect(
+      within(sheet).getByLabelText(
+        /parking score not recorded, county average 7\.7/i
+      )
+    ).toHaveTextContent('—');
+  });
 });

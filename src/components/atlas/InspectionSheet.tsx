@@ -3,18 +3,19 @@
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
+import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
 import {
-  CRITERIA_ITEMS,
   formatReviewDate,
   getSafeWebsiteUrl,
 } from '@/domain/review-format';
-import type { Venue } from '@/domain/types';
+import type { CriteriaScores, Venue } from '@/domain/types';
 import { formatScore, getPlaqueTierClasses } from './rating-tier';
 import { VenueArtwork } from './VenueArtwork';
 
 export interface InspectionSheetProps {
   venue: Venue;
   totalVenues: number;
+  countyAverages: CriteriaScores;
   onClose: () => void;
 }
 
@@ -34,6 +35,7 @@ function isDesktopViewport(): boolean {
 export function InspectionSheet({
   venue,
   totalVenues,
+  countyAverages,
   onClose,
 }: InspectionSheetProps) {
   const headingId = useId();
@@ -184,48 +186,13 @@ export function InspectionSheet({
             <h3 className="font-display text-sm font-semibold text-umber-900">
               Criteria Scores
             </h3>
-            <dl className="mt-2.5 grid grid-cols-2 gap-2.5">
-              {CRITERIA_ITEMS.map(({ key, label }) => {
-                const score = venue.review.criteriaScores[key];
-                const formatted = formatScore(score);
-                const percent =
-                  score !== null
-                    ? Math.max(0, Math.min(100, (score / 10) * 100))
-                    : 0;
-
-                return (
-                  <div
-                    key={key}
-                    className="rounded-md border border-atlas-border bg-atlas-paper/70 px-3 py-2"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-xs font-medium text-umber-600">
-                        {label}
-                      </dt>
-                      <dd
-                        className="tabular-nums text-sm font-bold text-umber-900"
-                        aria-label={
-                          score !== null
-                            ? `${label} score ${formatted} out of 10`
-                            : `${label} score not recorded`
-                        }
-                      >
-                        {formatted}
-                      </dd>
-                    </div>
-                    <div
-                      aria-hidden="true"
-                      className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-umber-200/70"
-                    >
-                      <div
-                        className="h-full rounded-full bg-enamel-700"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </dl>
+            <div className="mt-2.5">
+              <CriteriaScoreBars
+                criteriaScores={venue.review.criteriaScores}
+                countyAverages={countyAverages}
+                variant="sheet"
+              />
+            </div>
           </div>
 
           {/* Reviewers' verbatim writtenReview */}

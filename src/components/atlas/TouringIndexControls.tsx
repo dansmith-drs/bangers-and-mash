@@ -43,7 +43,10 @@ export function TouringIndexControls({
   const indicatorLayoutId = `${surfaceId}-sort-indicator`;
   const searchInputId = `${surfaceId}-venue-search`;
 
-  const renderSortButton = (option: (typeof VENUE_SORT_OPTIONS)[number]) => {
+  const renderSortButton = (
+    option: (typeof VENUE_SORT_OPTIONS)[number],
+    compact = false
+  ) => {
     const isActive = sortMode === option.mode;
 
     return (
@@ -51,8 +54,11 @@ export function TouringIndexControls({
         key={option.mode}
         type="button"
         aria-pressed={isActive}
+        aria-label={option.ariaLabel}
         onClick={() => onSortChange(option.mode)}
-        className={`relative cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-[scale,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96] ${
+        className={`relative cursor-pointer rounded-md py-1 text-xs font-medium transition-[scale,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 enabled:active:scale-[0.96] ${
+          compact ? 'px-2' : 'px-2.5'
+        } ${
           isActive
             ? 'text-atlas-surface'
             : 'text-umber-700 hover:bg-atlas-surface/70 hover:text-umber-900'
@@ -78,7 +84,7 @@ export function TouringIndexControls({
       {/* Live case-insensitive venue search */}
       <div className="relative">
         <label htmlFor={searchInputId} className="sr-only">
-          Search Venues by name
+          Search Venues by name or town
         </label>
         <input
           ref={searchInputRef}
@@ -86,7 +92,7 @@ export function TouringIndexControls({
           type="search"
           value={searchQuery}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search Venues by name…"
+          placeholder="Search Venues by name or town…"
           autoComplete="off"
           spellCheck={false}
           className="w-full rounded-md border border-atlas-border bg-atlas-surface py-1.5 pl-3 pr-14 text-sm text-umber-900 placeholder:text-umber-500 focus-visible:border-enamel-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500/70"
@@ -113,14 +119,16 @@ export function TouringIndexControls({
       {/* Sort & criteria lens controls */}
       <div role="group" aria-label="Sort Venues" className="space-y-2">
         <div className="flex flex-wrap gap-1">
-          {GENERAL_SORT_OPTIONS.map(renderSortButton)}
+          {GENERAL_SORT_OPTIONS.map((option) => renderSortButton(option))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 border-t border-atlas-border/80 pt-2">
-          <span className="mr-1 text-[11px] font-semibold text-umber-600">
+        <div className="flex flex-nowrap items-center gap-1 border-t border-atlas-border/80 pt-2">
+          <span className="mr-0.5 shrink-0 whitespace-nowrap text-[11px] font-semibold text-umber-600">
             Criteria lens:
           </span>
-          {CRITERIA_SORT_OPTIONS.map(renderSortButton)}
+          {CRITERIA_SORT_OPTIONS.map((option) =>
+            renderSortButton(option, true)
+          )}
         </div>
       </div>
     </div>

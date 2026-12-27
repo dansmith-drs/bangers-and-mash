@@ -56,19 +56,32 @@ describe('ReviewPage (/reviews/[slug])', () => {
       screen.getByLabelText(/overall rating 9\.2 out of 10/i)
     ).toBeInTheDocument();
 
-    // All four Criteria Scores
+    // All four Criteria Scores with county-average benchmark ticks
     expect(
-      screen.getByLabelText(/fare score 9\.5 out of 10/i)
+      screen.getByLabelText(/fare score 9\.5 out of 10, county average 8\.0/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/service score 9\.0 out of 10/i)
+      screen.getByLabelText(
+        /service score 9\.0 out of 10, county average 8\.1/i
+      )
     ).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/parking score 8\.5 out of 10/i)
+      screen.getByLabelText(
+        /parking score 8\.5 out of 10, county average 7\.7/i
+      )
     ).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/ambience score 9\.5 out of 10/i)
+      screen.getByLabelText(
+        /ambience score 9\.5 out of 10, county average 8\.4/i
+      )
     ).toBeInTheDocument();
+    expect(screen.getByText(/tick marks county average/i)).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-criteria-bar="fare"]')
+    ).toHaveAttribute('data-tier', 'top');
+    expect(
+      document.querySelector('[data-benchmark-tick="parking"]')
+    ).toHaveAttribute('data-average', '7.7');
 
     // Formatted visit date and website link
     expect(screen.getByText('14 February 2025')).toBeInTheDocument();

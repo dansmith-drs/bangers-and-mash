@@ -1,5 +1,5 @@
 import { parseReviewDateTimestamp } from './review-format';
-import type { CriteriaKey, Venue } from './types';
+import type { CriteriaKey, CriteriaScores, Venue } from './types';
 
 export type VenueSortMode =
   | 'overall-desc'
@@ -24,6 +24,7 @@ export interface VenueLens {
 export interface VenueSortOption {
   mode: VenueSortMode;
   label: string;
+  ariaLabel?: string;
   group: 'general' | 'criteria';
 }
 
@@ -33,10 +34,25 @@ export const VENUE_SORT_OPTIONS: readonly VenueSortOption[] = [
   { mode: 'recent', label: 'Most recent', group: 'general' },
   { mode: 'name-asc', label: 'A–Z', group: 'general' },
   { mode: 'name-desc', label: 'Z–A', group: 'general' },
-  { mode: 'fare-desc', label: 'Best Fare', group: 'criteria' },
-  { mode: 'ambience-desc', label: 'Best Ambience', group: 'criteria' },
-  { mode: 'service-desc', label: 'Best Service', group: 'criteria' },
-  { mode: 'parking-desc', label: 'Best Parking', group: 'criteria' },
+  { mode: 'fare-desc', label: 'Fare', ariaLabel: 'Best Fare', group: 'criteria' },
+  {
+    mode: 'ambience-desc',
+    label: 'Ambience',
+    ariaLabel: 'Best Ambience',
+    group: 'criteria',
+  },
+  {
+    mode: 'service-desc',
+    label: 'Service',
+    ariaLabel: 'Best Service',
+    group: 'criteria',
+  },
+  {
+    mode: 'parking-desc',
+    label: 'Parking',
+    ariaLabel: 'Best Parking',
+    group: 'criteria',
+  },
 ];
 
 const OVERALL_LENS: VenueLens = {
@@ -139,8 +155,10 @@ export function filterAndSortVenues(
 
   const filtered =
     normalizedQuery.length > 0
-      ? venues.filter((venue) =>
-          venue.name.toLowerCase().includes(normalizedQuery)
+      ? venues.filter(
+          (venue) =>
+            venue.name.toLowerCase().includes(normalizedQuery) ||
+            venue.subHeading.toLowerCase().includes(normalizedQuery)
         )
       : [...venues];
 
@@ -184,4 +202,37 @@ export function filterAndSortVenues(
   });
 
   return filtered;
+}
+
+const CRITERIA_KEYS: readonly CriteriaKey[] = [
+  'fare',
+  'service',
+  'parking',
+  'ambience',
+];
+
+export function computeCriteriaAverages(
+  venues: readonly Venue[]
+): CriteriaScores {
+  const averages: CriteriaScores = {
+    fare: null,
+    service: null,
+    parking: null,
+    ambience: null,
+  };
+
+  for (const key of CRITERIA_KEYS) {
+    let sum = 0;
+    let count = 0;
+    for (const venue of venues) {
+      const score = venue.review.criteriaScores[key];
+      if (score !== null) {
+        sum += score;
+        count += 1;
+      }
+    }
+    averages[key] = count > 0 ? Math.round((sum / count) * 10) / 10 : null;
+  }
+
+  return averages;
 }

@@ -48,7 +48,7 @@ export function TouringIndexList({
         </p>
         <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-umber-600">
           {trimmedQuery.length > 0
-            ? 'Kevin and Roger have yet to inspect a Venue by that name. Reset your search to return to the full county register.'
+            ? 'Kevin and Roger have yet to inspect a Venue or town matching that search. Reset your search to return to the full county register.'
             : 'The county register is presently empty.'}
         </p>
         {trimmedQuery.length > 0 && onResetSearch ? (
@@ -100,15 +100,36 @@ export function TouringIndexList({
             >
               <div className="min-w-0">
                 <div className="flex items-baseline gap-2">
-                  <span className="shrink-0 tabular-nums text-xs font-semibold text-enamel-700">
-                    #{venue.rank}
+                  <span
+                    className="shrink-0 tabular-nums text-xs font-semibold text-enamel-700"
+                    title={
+                      activeLens.isCriterion
+                        ? `Overall rank #${venue.rank}`
+                        : undefined
+                    }
+                    aria-label={`Overall rank #${venue.rank}`}
+                  >
+                    {activeLens.isCriterion ? (
+                      <>
+                        <span className="text-[10px] font-medium text-umber-600">
+                          Overall{' '}
+                        </span>
+                        #{venue.rank}
+                      </>
+                    ) : (
+                      `#${venue.rank}`
+                    )}
                   </span>
                   <span className="truncate font-display text-base font-semibold text-umber-900">
                     {venue.name}
                   </span>
                 </div>
                 {venue.subHeading ? (
-                  <p className="mt-0.5 truncate pl-6 text-xs text-umber-600">
+                  <p
+                    className={`mt-0.5 truncate text-xs text-umber-600 ${
+                      activeLens.isCriterion ? '' : 'pl-6'
+                    }`}
+                  >
                     {venue.subHeading}
                   </p>
                 ) : null}

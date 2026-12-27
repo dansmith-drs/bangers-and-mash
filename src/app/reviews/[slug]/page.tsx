@@ -6,15 +6,13 @@ import {
   getPlaqueTierClasses,
 } from '@/components/atlas/rating-tier';
 import { VenueArtwork } from '@/components/atlas/VenueArtwork';
+import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { getVenues } from '@/data/sheets-gateway';
-import {
-  CRITERIA_ITEMS,
-  formatReviewDate,
-  getSafeHttpUrl,
-} from '@/domain/review-format';
-import type { Venue } from '@/domain/types';
+import { formatReviewDate, getSafeHttpUrl } from '@/domain/review-format';
+import type { CriteriaScores, Venue } from '@/domain/types';
+import { computeCriteriaAverages } from '@/domain/venue-query';
 
 export const revalidate = 300;
 
@@ -22,13 +20,16 @@ interface ReviewPageProps {
   params: Promise<{ slug: string }>;
 }
 
-async function getVenueForSlug(
-  slug: string
-): Promise<{ venue: Venue | undefined; totalVenues: number }> {
+async function getVenueForSlug(slug: string): Promise<{
+  venue: Venue | undefined;
+  totalVenues: number;
+  countyAverages: CriteriaScores;
+}> {
   const { venues } = await getVenues();
   return {
     venue: venues.find((entry) => entry.slug === slug),
     totalVenues: venues.length,
+    countyAverages: computeCriteriaAverages(venues),
   };
 }
 
@@ -90,7 +91,7 @@ export async function generateMetadata({
 
 export default async function ReviewPage({ params }: ReviewPageProps) {
   const { slug } = await params;
-  const { venue, totalVenues } = await getVenueForSlug(slug);
+  const { venue, totalVenues, countyAverages } = await getVenueForSlug(slug);
 
   if (!venue) {
     notFound();
@@ -195,48 +196,13 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
                 Criteria Scores
               </h2>
 
-              <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {CRITERIA_ITEMS.map(({ key, label }) => {
-                  const score = venue.review.criteriaScores[key];
-                  const formatted = formatScore(score);
-                  const percent =
-                    score !== null
-                      ? Math.max(0, Math.min(100, (score / 10) * 100))
-                      : 0;
-
-                  return (
-                    <div
-                      key={key}
-                      className="rounded-md border border-atlas-border bg-atlas-paper/75 px-3.5 py-3"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <dt className="text-xs font-medium text-umber-600">
-                          {label}
-                        </dt>
-                        <dd
-                          className="tabular-nums text-base font-bold text-umber-900"
-                          aria-label={
-                            score !== null
-                              ? `${label} score ${formatted} out of 10`
-                              : `${label} score not recorded`
-                          }
-                        >
-                          {formatted}
-                        </dd>
-                      </div>
-                      <div
-                        aria-hidden="true"
-                        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-umber-200/70"
-                      >
-                        <div
-                          className="h-full rounded-full bg-enamel-700"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </dl>
+              <div className="mt-3">
+                <CriteriaScoreBars
+                  criteriaScores={venue.review.criteriaScores}
+                  countyAverages={countyAverages}
+                  variant="page"
+                />
+              </div>
             </section>
 
             {/* Reviewers' verbatim writtenReview */}
