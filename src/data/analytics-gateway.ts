@@ -103,7 +103,12 @@ export async function fetchVercelAnalyticsUncached(
   teamId?: string,
   fetchFn: FetchLike = fetch
 ): Promise<RawAnalyticsSnapshot> {
-  const until = new Date();
+  // Vercel Web Analytics floors `until` to 00:00:00.000Z UTC, so pass tomorrow's
+  // UTC midnight to include today's traffic within the 30-day window.
+  const now = new Date();
+  const until = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+  );
   const since = new Date(
     until.getTime() - ANALYTICS_WINDOW_DAYS * 24 * 60 * 60 * 1000
   );

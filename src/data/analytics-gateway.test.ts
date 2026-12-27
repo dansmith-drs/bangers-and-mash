@@ -115,11 +115,18 @@ describe('Vercel Web Analytics gateway seam', () => {
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
 
     const parsedUrls = requestedUrls.map((url) => new URL(url));
+    const nowMs = Date.now();
     for (const parsed of parsedUrls) {
       expect(parsed.searchParams.get('projectId')).toBe('prj_123');
       expect(parsed.searchParams.get('teamId')).toBe('team_456');
-      expect(parsed.searchParams.get('since')).toBeTruthy();
-      expect(parsed.searchParams.get('until')).toBeTruthy();
+      const sinceParam = parsed.searchParams.get('since');
+      const untilParam = parsed.searchParams.get('until');
+      expect(sinceParam).toMatch(/T00:00:00\.000Z$/);
+      expect(untilParam).toMatch(/T00:00:00\.000Z$/);
+      const sinceMs = Date.parse(sinceParam!);
+      const untilMs = Date.parse(untilParam!);
+      expect(untilMs).toBeGreaterThan(nowMs);
+      expect(untilMs - sinceMs).toBe(30 * 24 * 60 * 60 * 1000);
     }
 
     const aggregateUrls = parsedUrls.filter((u) =>
