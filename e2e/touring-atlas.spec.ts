@@ -211,7 +211,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('renders the Society Charter (/about) and themed 404 routes cleanly across viewports', async ({
+  test('renders the Society Charter (/about) with Ledger Readership and themed 404 routes cleanly across viewports', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -222,6 +222,38 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('region', { name: /criteria scores/i })
+    ).toBeVisible();
+
+    // Ledger Readership colophon section
+    const readershipSection = page.getByRole('region', {
+      name: /ledger readership/i,
+    });
+    await expect(readershipSection).toBeVisible();
+    await expect(readershipSection.getByText(/last 30 days/i)).toBeVisible();
+    await expect(readershipSection.getByText('1,248')).toBeVisible();
+    await expect(readershipSection.getByText('3,892')).toBeVisible();
+
+    const reviewsList = readershipSection.getByRole('list', {
+      name: /most-read reviews/i,
+    });
+    await expect(reviewsList.getByRole('listitem')).toHaveCount(5);
+
+    const countriesList = readershipSection.getByRole('list', {
+      name: /where readers visit from/i,
+    });
+    await expect(countriesList.getByRole('listitem')).toHaveCount(6);
+    await expect(countriesList.getByText('United Kingdom')).toBeVisible();
+    await expect(countriesList.getByText(/elsewhere/i)).toBeVisible();
+
+    await assertNoOverflowOrClipping(page);
+
+    // Top 5 Most-Read Review links navigate to /reviews/<slug>
+    await reviewsList
+      .getByRole('link', { name: /the stag & huntsman/i })
+      .click();
+    await page.waitForURL('**/reviews/the-stag-and-huntsman');
+    await expect(
+      page.getByRole('heading', { level: 1, name: /the stag & huntsman/i })
     ).toBeVisible();
     await assertNoOverflowOrClipping(page);
 

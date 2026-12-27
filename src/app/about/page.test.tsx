@@ -1,16 +1,30 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import AboutPage, { metadata } from './page';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AboutPage, { metadata, revalidate } from './page';
 
 describe('AboutPage (/about — Society Charter)', () => {
-  it('exports Society Charter page metadata', () => {
+  beforeEach(() => {
+    vi.stubEnv('GOOGLE_SHEETS_ID', '');
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS', '');
+    vi.stubEnv('VERCEL_TOKEN', '');
+    vi.stubEnv('VERCEL_PROJECT_ID', '');
+    vi.stubEnv('VERCEL_TEAM_ID', '');
+    vi.stubEnv('VERCEL', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('exports Society Charter page metadata and 30-minute ISR revalidation', () => {
     expect(metadata.title).toBe('Society Charter — Bangers and Mash');
     expect(metadata.description).toMatch(/Kevin and Roger/i);
     expect(metadata.description).toMatch(/Buckinghamshire/i);
+    expect(revalidate).toBe(1800);
   });
 
-  it('presents Kevin and Roger, the touring remit, and all four Criteria Scores', () => {
-    render(<AboutPage />);
+  it('presents Kevin and Roger, the touring remit, and all four Criteria Scores', async () => {
+    render(await AboutPage());
 
     expect(
       screen.getByRole('heading', { level: 1, name: /society charter/i })
@@ -48,8 +62,8 @@ describe('AboutPage (/about — Society Charter)', () => {
     expect(within(main).getByText(/#2.*#2.*#4/)).toBeInTheDocument();
   });
 
-  it('renders primary navigation landmarks and footer with Dan Smith credit and repository link', () => {
-    render(<AboutPage />);
+  it('renders primary navigation landmarks and footer with Dan Smith credit and repository link', async () => {
+    render(await AboutPage());
 
     const banner = screen.getByRole('banner');
     const nav = within(banner).getByRole('navigation', {
@@ -79,5 +93,66 @@ describe('AboutPage (/about — Society Charter)', () => {
     );
     expect(repoLink).toHaveAttribute('target', '_blank');
     expect(repoLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('renders the Ledger Readership section with 30-day summary, Top 5 Reviews, and Top 5 countries plus Elsewhere', async () => {
+    render(await AboutPage());
+
+    const main = screen.getByRole('main');
+    const readershipSection = within(main).getByRole('region', {
+      name: /ledger readership/i,
+    });
+
+    expect(within(readershipSection).getByText(/last 30 days/i)).toBeInTheDocument();
+    expect(within(readershipSection).getByText('1,248')).toBeInTheDocument();
+    expect(within(readershipSection).getByText('3,892')).toBeInTheDocument();
+    expect(within(readershipSection).getByText('8')).toBeInTheDocument();
+
+    // Top 5 Most-Read Reviews link directly to /reviews/<slug> with Venue name, subHeading, and rating
+    const reviewsList = within(readershipSection).getByRole('list', {
+      name: /most-read reviews/i,
+    });
+    const reviewItems = within(reviewsList).getAllByRole('listitem');
+    expect(reviewItems).toHaveLength(5);
+
+    const firstReviewLink = within(reviewItems[0]).getByRole('link', {
+      name: /the stag & huntsman/i,
+    });
+    expect(firstReviewLink).toHaveAttribute(
+      'href',
+      '/reviews/the-stag-and-huntsman'
+    );
+    expect(within(reviewItems[0]).getByText('Hambleden, Buckinghamshire')).toBeInTheDocument();
+    expect(within(reviewItems[0]).getByText('9.2')).toBeInTheDocument();
+    expect(within(reviewItems[0]).getByText(/412 views/i)).toBeInTheDocument();
+
+    // Where Readers Visit From shows readable British English country names + Elsewhere rollup
+    const countriesList = within(readershipSection).getByRole('list', {
+      name: /where readers visit from/i,
+    });
+    const countryItems = within(countriesList).getAllByRole('listitem');
+    expect(countryItems).toHaveLength(6); // Top 5 + Elsewhere
+
+    expect(within(countriesList).getByText('United Kingdom')).toBeInTheDocument();
+    expect(within(countriesList).getByText('United States')).toBeInTheDocument();
+    expect(within(countriesList).getByText('Australia')).toBeInTheDocument();
+    expect(within(countriesList).getByText('Canada')).toBeInTheDocument();
+    expect(within(countriesList).getByText('Ireland')).toBeInTheDocument();
+    expect(
+      within(countriesList).getByText(/Elsewhere \(3 other countries\)/i)
+    ).toBeInTheDocument();
+    expect(within(countriesList).queryByText(/^GB$/)).not.toBeInTheDocument();
+  });
+
+  it('omits the Ledger Readership section cleanly when analytics data is unavailable', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL', '1');
+
+    render(await AboutPage());
+
+    const main = screen.getByRole('main');
+    expect(
+      within(main).queryByRole('region', { name: /ledger readership/i })
+    ).not.toBeInTheDocument();
   });
 });

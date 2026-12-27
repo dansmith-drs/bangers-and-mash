@@ -23,7 +23,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-When `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` are not set, the app automatically falls back to the local Buckinghamshire fixture dataset in `src/data/fixtures.ts`, so local development, builds, and automated tests run without production secrets.
+When `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` are not set, the app automatically falls back to the local Buckinghamshire fixture dataset in `src/data/fixtures.ts`, so local development, builds, and automated tests run without production secrets. Likewise, when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are unset locally or in CI, the Society Charter (`/about`) **Ledger Readership** section uses deterministic fixture readership data from `src/data/analytics-gateway.ts` (and omits itself cleanly in deployed Vercel production if unset or unavailable).
 
 ### Connecting to the live Google Spreadsheet
 
@@ -49,4 +49,5 @@ npm run test:e2e    # Playwright E2E, responsive, keyboard & reduced-motion suit
 1. Connect this repository to a Vercel project targeting the `v2` branch (Framework Preset: **Next.js**).
 2. Add `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_CREDENTIALS` as server-side environment variables in Vercel (and optionally `NEXT_PUBLIC_SITE_URL` once the custom domain is attached).
 3. Enable **Web Analytics** in the Vercel project dashboard to start receiving cookie-free pageviews from `<Analytics />`.
-4. Verify the preview deployment before switching DNS from Netlify to Vercel.
+4. (Optional) To surface rolling 30-day **Ledger Readership** stats at the bottom of `/about`, add server-only `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, and (if using a team) `VERCEL_TEAM_ID` to Vercel Production environment variables. Use a finite-expiry token, scope it to Production only, never expose it via `NEXT_PUBLIC_*`, and rotate it periodically.
+5. Verify the preview deployment before switching DNS from Netlify to Vercel.

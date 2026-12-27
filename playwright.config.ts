@@ -38,6 +38,10 @@ export default defineConfig({
       ...process.env,
       GOOGLE_SHEETS_ID: '',
       GOOGLE_SERVICE_ACCOUNT_CREDENTIALS: '',
+      VERCEL_TOKEN: '',
+      VERCEL_PROJECT_ID: '',
+      VERCEL_TEAM_ID: '',
+      VERCEL: '',
     },
   },
 });

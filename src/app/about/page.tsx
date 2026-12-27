@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LedgerReadership } from '@/components/LedgerReadership';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getLedgerReadership } from '@/data/analytics-gateway';
+import { getVenues } from '@/data/sheets-gateway';
 import { CRITERIA_ITEMS } from '@/domain/review-format';
 import type { CriteriaKey } from '@/domain/types';
+
+// Must be a static literal for Next.js route segment config (aligned with ANALYTICS_REVALIDATE_SECONDS).
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: 'Society Charter — Bangers and Mash',
@@ -29,7 +35,10 @@ const CRITERIA_DESCRIPTIONS: Record<CriteriaKey, string> = {
     'The character of the room — lighting, warmth, seating comfort, and whether the Venue feels like somewhere one would gladly linger over a second pint once the plates are cleared.',
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const venuesPromise = getVenues().then((result) => result.venues);
+  const readership = await getLedgerReadership(venuesPromise);
+
   return (
     <div className="flex min-h-screen flex-col bg-atlas-paper text-umber-800">
       <SiteHeader activePath="/about" />
@@ -144,6 +153,8 @@ export default function AboutPage() {
                 fact.
               </p>
             </section>
+
+            {readership ? <LedgerReadership readership={readership} /> : null}
           </div>
         </article>
 
