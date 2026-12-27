@@ -166,7 +166,7 @@ export async function fetchVercelAnalyticsUncached(
 const fetchVercelAnalyticsCached = unstable_cache(
   async (token: string, projectId: string, teamId?: string) =>
     fetchVercelAnalyticsUncached(token, projectId, teamId),
-  ['vercel-web-analytics-30d'],
+  ['vercel-web-analytics-30d-v2'],
   { revalidate: ANALYTICS_REVALIDATE_SECONDS }
 );
 
@@ -190,7 +190,14 @@ export async function getLedgerReadership(
     Promise.resolve(venues),
     fetcher()
       .then((snapshot) => ({ ok: true as const, snapshot }))
-      .catch(() => ({ ok: false as const, snapshot: null })),
+      .catch((error: unknown) => {
+        if (isDeployedProduction()) {
+          const message =
+            error instanceof Error ? error.message : 'Unknown error';
+          console.warn(`[analytics-gateway] ${message}`);
+        }
+        return { ok: false as const, snapshot: null };
+      }),
   ]);
 
   if (!snapshotOutcome.ok) {
