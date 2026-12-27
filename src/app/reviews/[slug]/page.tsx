@@ -48,6 +48,34 @@ function buildReviewDescription(venue: Venue, totalVenues: number): string {
   return `Kevin and Roger rated ${venue.name}${locationSuffix} ${formattedOverall}/10 (Rank #${venue.rank} of ${totalVenues}) for bangers and mash.`;
 }
 
+function AdjacentVenueLink({
+  direction,
+  venue,
+}: {
+  direction: 'previous' | 'next';
+  venue: Venue;
+}) {
+  const isNext = direction === 'next';
+
+  return (
+    <Link
+      href={`/reviews/${venue.slug}`}
+      className={`group flex flex-col rounded-lg border border-atlas-border bg-atlas-surface px-4 py-3 text-left shadow-sm transition-[scale,border-color,background-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 active:scale-[0.98] ${
+        isNext ? 'sm:text-right' : ''
+      }`}
+    >
+      <span className="text-xs font-semibold text-umber-600">
+        {!isNext ? <span aria-hidden="true">← </span> : null}
+        {isNext ? 'Next' : 'Previous'} · Rank #{venue.rank}
+        {isNext ? <span aria-hidden="true"> →</span> : null}
+      </span>
+      <span className="mt-0.5 font-display text-base font-semibold text-umber-900 group-hover:text-enamel-900">
+        {venue.name}
+      </span>
+    </Link>
+  );
+}
+
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   const { venues } = await getVenues();
   return venues.map((venue) => ({ slug: venue.slug }));
@@ -247,35 +275,13 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
             className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             {previousVenue ? (
-              <Link
-                href={`/reviews/${previousVenue.slug}`}
-                className="group flex flex-col rounded-lg border border-atlas-border bg-atlas-surface px-4 py-3 text-left shadow-sm transition-[scale,border-color,background-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 active:scale-[0.98]"
-              >
-                <span className="text-xs font-semibold text-umber-600">
-                  <span aria-hidden="true">← </span>
-                  Previous · Rank #{previousVenue.rank}
-                </span>
-                <span className="mt-0.5 font-display text-base font-semibold text-umber-900 group-hover:text-enamel-900">
-                  {previousVenue.name}
-                </span>
-              </Link>
+              <AdjacentVenueLink direction="previous" venue={previousVenue} />
             ) : (
               <div className="hidden sm:block" aria-hidden="true" />
             )}
 
             {nextVenue ? (
-              <Link
-                href={`/reviews/${nextVenue.slug}`}
-                className="group flex flex-col rounded-lg border border-atlas-border bg-atlas-surface px-4 py-3 text-left shadow-sm transition-[scale,border-color,background-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 active:scale-[0.98] sm:text-right"
-              >
-                <span className="text-xs font-semibold text-umber-600">
-                  Next · Rank #{nextVenue.rank}
-                  <span aria-hidden="true"> →</span>
-                </span>
-                <span className="mt-0.5 font-display text-base font-semibold text-umber-900 group-hover:text-enamel-900">
-                  {nextVenue.name}
-                </span>
-              </Link>
+              <AdjacentVenueLink direction="next" venue={nextVenue} />
             ) : null}
           </nav>
         ) : null}

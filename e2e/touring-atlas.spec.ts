@@ -70,6 +70,19 @@ async function tabUntilFocused(
   return false;
 }
 
+async function openVenueSheetFromIndex(
+  page: Page,
+  isMobile: boolean,
+  venueName: RegExp
+): Promise<Locator> {
+  const indexContainer = getIndexContainer(page, isMobile);
+  await openMobileIndexIfNeeded(page, isMobile);
+  await indexContainer.getByRole('button', { name: venueName }).click();
+  const dialog = page.getByRole('dialog', { name: venueName });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 test.describe('Touring Atlas E2E & Responsive Verification', () => {
   test('loads the map-first atlas, syncs search and criteria sorting with map plaques, and opens/closes the Inspection Sheet', async ({
     page,
@@ -291,7 +304,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     await assertNoOverflowOrClipping(page);
   });
 
-  test('verifies unobstructed map controls, single-line criteria lens, upgraded bars, mobile dismissal, and Atlas ↔ Review round-trip', async ({
+  test('keeps map zoom, attribution, and Fit county controls unobstructed, renders single-line criteria lens and upgraded bars, and supports mobile sheet dismissal', async ({
     page,
     isMobile,
   }) => {
@@ -305,26 +318,33 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     });
     const zoomIn = mapRegion.locator('.maplibregl-ctrl-zoom-in');
     const zoomOut = mapRegion.locator('.maplibregl-ctrl-zoom-out');
+    const attribution = mapRegion.locator('.maplibregl-ctrl-attrib');
     const fitCountyButton = mapRegion.getByRole('button', {
       name: /fit county/i,
     });
 
     await expect(zoomIn).toBeVisible();
     await expect(zoomOut).toBeVisible();
+    await expect(attribution).toBeVisible();
     await expect(fitCountyButton).toBeVisible();
 
-    // On mobile, map controls sit cleanly above the collapsed Touring Index bottom sheet
+    // On mobile, zoom, attribution, and Fit county sit cleanly above the collapsed Touring Index bottom sheet
     if (isMobile) {
       const mobileSheet = getIndexContainer(page, true);
-      const [zoomOutBox, fitBox, sheetBox] = await Promise.all([
+      const [zoomOutBox, attribBox, fitBox, sheetBox] = await Promise.all([
         zoomOut.boundingBox(),
+        attribution.boundingBox(),
         fitCountyButton.boundingBox(),
         mobileSheet.boundingBox(),
       ]);
       expect(zoomOutBox).not.toBeNull();
+      expect(attribBox).not.toBeNull();
       expect(fitBox).not.toBeNull();
       expect(sheetBox).not.toBeNull();
       expect(zoomOutBox!.y + zoomOutBox!.height).toBeLessThanOrEqual(
+        sheetBox!.y + 2
+      );
+      expect(attribBox!.y + attribBox!.height).toBeLessThanOrEqual(
         sheetBox!.y + 2
       );
       expect(fitBox!.y + fitBox!.height).toBeLessThanOrEqual(sheetBox!.y + 2);
@@ -350,32 +370,15 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
       })
     );
     const buttonTops = criteriaBoxes.map((box) => Math.round(box.y));
-    const minTop = Math.min(...buttonTops);
-    const maxTop = Math.max(...buttonTops);
-    expect(maxTop - minTop).toBeLessThanOrEqual(2);
+    expect(Math.max(...buttonTops) - Math.min(...buttonTops)).toBeLessThanOrEqual(
+      2
+    );
     await assertNoOverflowOrClipping(page);
 
-    // Location-aware search finds Venues by town
-    const searchInput = indexContainer.getByRole('searchbox', {
-      name: /search venues by name or town/i,
-    });
-    await searchInput.fill('Marlow');
-    const venueList = indexContainer.getByRole('list', {
-      name: /ranked venues/i,
-    });
-    await expect(venueList.getByRole('listitem')).toHaveCount(1);
-    await expect(venueList.getByRole('listitem').first()).toContainText(
-      'The Two Brewers'
-    );
-    await indexContainer.getByRole('button', { name: /clear search/i }).click();
-    await expect(venueList.getByRole('listitem')).toHaveCount(7);
-
-    // Open Inspection Sheet for The Stag & Huntsman and verify URL sync
+    // Open Inspection Sheet for The Stag & Huntsman
     await indexContainer
       .getByRole('button', { name: /the stag & huntsman/i })
       .click();
-    await expect(page).toHaveURL(/\?venue=the-stag-and-huntsman$/);
-
     const dialog = page.getByRole('dialog', { name: /the stag & huntsman/i });
     await expect(dialog).toBeVisible();
 
@@ -393,30 +396,31 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
         bars.map((bar) => Math.round(bar.getBoundingClientRect().left))
       );
     expect(barTrackLefts).toHaveLength(4);
-    expect(Math.max(...barTrackLefts) - Math.min(...barTrackLefts)).toBeLessThanOrEqual(
-      1
-    );
+    expect(
+      Math.max(...barTrackLefts) - Math.min(...barTrackLefts)
+    ).toBeLessThanOrEqual(1);
     await expect(dialog.locator('[data-benchmark-tick]')).toHaveCount(4);
     await expect(dialog.locator('[data-criteria-bar="fare"]')).toHaveAttribute(
       'data-tier',
       'top'
     );
 
-    // On desktop, map controls shift clear of the open Inspection Sheet
+    // On desktop, zoom, attribution, and Fit county shift clear of the open Inspection Sheet
     if (!isMobile) {
-      // Wait briefly for the 200ms CSS right-offset transition to settle
       await expect
         .poll(async () => {
-          const [zoomBox, fitBox, dialogBox] = await Promise.all([
+          const [zoomBox, attribBox, fitBox, dialogBox] = await Promise.all([
             zoomIn.boundingBox(),
+            attribution.boundingBox(),
             fitCountyButton.boundingBox(),
             dialog.boundingBox(),
           ]);
-          if (!zoomBox || !fitBox || !dialogBox) {
+          if (!zoomBox || !attribBox || !fitBox || !dialogBox) {
             return false;
           }
           return (
             zoomBox.x + zoomBox.width <= dialogBox.x &&
+            attribBox.x + attribBox.width <= dialogBox.x &&
             fitBox.x + fitBox.width <= dialogBox.x
           );
         })
@@ -432,12 +436,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
       });
       await expect(dialog).toHaveCount(0);
 
-      // Re-open and dismiss via downward drag on the mobile drag handle
-      await openMobileIndexIfNeeded(page, true);
-      await indexContainer
-        .getByRole('button', { name: /the stag & huntsman/i })
-        .click();
-      await expect(dialog).toBeVisible();
+      await openVenueSheetFromIndex(page, true, /the stag & huntsman/i);
 
       const dragHandle = page.getByTestId('inspection-sheet-drag-handle');
       const handleBox = await dragHandle.boundingBox();
@@ -449,18 +448,47 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
       await page.mouse.move(startX, startY + 140, { steps: 8 });
       await page.mouse.up();
       await expect(dialog).toHaveCount(0);
-
-      // Re-open to test Atlas ↔ Review permalink round-trip
-      await openMobileIndexIfNeeded(page, true);
-      await indexContainer
-        .getByRole('button', { name: /the stag & huntsman/i })
-        .click();
-      await expect(dialog).toBeVisible();
     }
 
     await assertNoOverflowOrClipping(page);
+    expect(pageErrors).toEqual([]);
+  });
 
-    // Navigate to Review permalink, step to Next ranked Venue, and return to Atlas focused on it
+  test('supports town search and Atlas ↔ Review permalink round-trip state restoration', async ({
+    page,
+    isMobile,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error));
+
+    await page.goto('/');
+
+    const indexContainer = getIndexContainer(page, isMobile);
+    await openMobileIndexIfNeeded(page, isMobile);
+
+    // Location-aware search finds Venues by town
+    const searchInput = indexContainer.getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    await searchInput.fill('Marlow');
+    const venueList = indexContainer.getByRole('list', {
+      name: /ranked venues/i,
+    });
+    await expect(venueList.getByRole('listitem')).toHaveCount(1);
+    await expect(venueList.getByRole('listitem').first()).toContainText(
+      'The Two Brewers'
+    );
+    await indexContainer.getByRole('button', { name: /clear search/i }).click();
+    await expect(venueList.getByRole('listitem')).toHaveCount(7);
+
+    // Selecting a Venue syncs URL state and links to its Review permalink
+    await indexContainer
+      .getByRole('button', { name: /the stag & huntsman/i })
+      .click();
+    await expect(page).toHaveURL(/\?venue=the-stag-and-huntsman$/);
+
+    const dialog = page.getByRole('dialog', { name: /the stag & huntsman/i });
+    await expect(dialog).toBeVisible();
     await dialog.getByRole('link', { name: /open full review/i }).click();
     await page.waitForURL('**/reviews/the-stag-and-huntsman');
     await expect(
@@ -468,6 +496,7 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     ).toBeVisible();
     await assertNoOverflowOrClipping(page);
 
+    // Step to the Next ranked Venue and round-trip back to the Atlas focused on it
     const adjacentNav = page.getByRole('navigation', {
       name: /adjacent ranked venues/i,
     });
@@ -478,7 +507,6 @@ test.describe('Touring Atlas E2E & Responsive Verification', () => {
     ).toBeVisible();
     await assertNoOverflowOrClipping(page);
 
-    // Round-trip back to Touring Atlas focused on The Crown
     await page.getByRole('link', { name: /view on touring atlas/i }).click();
     await page.waitForURL('**/?venue=the-crown');
     await expect(
