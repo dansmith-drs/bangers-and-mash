@@ -6,6 +6,7 @@ import {
   getPlaqueTierClasses,
 } from '@/components/atlas/rating-tier';
 import { VenueArtwork } from '@/components/atlas/VenueArtwork';
+import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -22,12 +23,20 @@ interface ReviewPageProps {
 
 async function getVenueForSlug(slug: string): Promise<{
   venue: Venue | undefined;
+  previousVenue: Venue | null;
+  nextVenue: Venue | null;
   totalVenues: number;
   countyAverages: CriteriaScores;
 }> {
   const { venues } = await getVenues();
+  const venueIndex = venues.findIndex((entry) => entry.slug === slug);
   return {
-    venue: venues.find((entry) => entry.slug === slug),
+    venue: venueIndex >= 0 ? venues[venueIndex] : undefined,
+    previousVenue: venueIndex > 0 ? venues[venueIndex - 1] : null,
+    nextVenue:
+      venueIndex >= 0 && venueIndex < venues.length - 1
+        ? venues[venueIndex + 1]
+        : null,
     totalVenues: venues.length,
     countyAverages: computeCriteriaAverages(venues),
   };
@@ -91,7 +100,8 @@ export async function generateMetadata({
 
 export default async function ReviewPage({ params }: ReviewPageProps) {
   const { slug } = await params;
-  const { venue, totalVenues, countyAverages } = await getVenueForSlug(slug);
+  const { venue, previousVenue, nextVenue, totalVenues, countyAverages } =
+    await getVenueForSlug(slug);
 
   if (!venue) {
     notFound();
@@ -100,20 +110,22 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
   const formattedOverall = formatScore(venue.review.overallRating);
   const formattedDate = formatReviewDate(venue.review.reviewDate);
   const safeWebsiteUrl = getSafeHttpUrl(venue.websiteUrl);
+  const atlasVenueHref = `/?venue=${encodeURIComponent(venue.slug)}`;
 
   return (
     <div className="flex min-h-screen flex-col bg-atlas-paper text-umber-800">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/"
+            href={atlasVenueHref}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-enamel-800 transition-colors duration-150 hover:text-enamel-950 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500"
           >
             <span aria-hidden="true">←</span>
-            <span>Back to touring atlas</span>
+            <span>View on touring atlas</span>
           </Link>
+          <CopyLinkButton path={`/reviews/${venue.slug}`} />
         </div>
 
         <article className="overflow-hidden rounded-lg border border-atlas-border bg-atlas-surface shadow-sm">
@@ -229,9 +241,48 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
           </div>
         </article>
 
+        {previousVenue || nextVenue ? (
+          <nav
+            aria-label="Adjacent ranked Venues"
+            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
+          >
+            {previousVenue ? (
+              <Link
+                href={`/reviews/${previousVenue.slug}`}
+                className="group flex flex-col rounded-lg border border-atlas-border bg-atlas-surface px-4 py-3 text-left shadow-sm transition-[scale,border-color,background-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 active:scale-[0.98]"
+              >
+                <span className="text-xs font-semibold text-umber-600">
+                  <span aria-hidden="true">← </span>
+                  Previous · Rank #{previousVenue.rank}
+                </span>
+                <span className="mt-0.5 font-display text-base font-semibold text-umber-900 group-hover:text-enamel-900">
+                  {previousVenue.name}
+                </span>
+              </Link>
+            ) : (
+              <div className="hidden sm:block" aria-hidden="true" />
+            )}
+
+            {nextVenue ? (
+              <Link
+                href={`/reviews/${nextVenue.slug}`}
+                className="group flex flex-col rounded-lg border border-atlas-border bg-atlas-surface px-4 py-3 text-left shadow-sm transition-[scale,border-color,background-color] duration-150 ease-out hover:border-brass-500/75 hover:bg-atlas-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 active:scale-[0.98] sm:text-right"
+              >
+                <span className="text-xs font-semibold text-umber-600">
+                  Next · Rank #{nextVenue.rank}
+                  <span aria-hidden="true"> →</span>
+                </span>
+                <span className="mt-0.5 font-display text-base font-semibold text-umber-900 group-hover:text-enamel-900">
+                  {nextVenue.name}
+                </span>
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
+
         <div className="mt-8 flex justify-center">
           <Link
-            href="/"
+            href={atlasVenueHref}
             className="inline-flex items-center gap-2 rounded-md border border-brass-500/70 bg-enamel-900 px-5 py-2.5 text-sm font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 focus-visible:ring-offset-2 focus-visible:ring-offset-atlas-paper active:scale-[0.96]"
           >
             <span aria-hidden="true">←</span>

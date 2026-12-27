@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { notFoundMock } = vi.hoisted(() => ({
@@ -93,12 +93,14 @@ describe('ReviewPage (/reviews/[slug])', () => {
       'https://www.thestagandhuntsman.co.uk/'
     );
 
-    // Bespoke fallback artwork when mainImageUrl is empty
-    expect(
-      screen.getByRole('img', {
-        name: /illustrated venue sign for the stag & huntsman/i,
-      })
-    ).toBeInTheDocument();
+    // Bespoke compact fallback artwork when mainImageUrl is empty (no duplicate text)
+    const fallbackArtwork = screen.getByRole('img', {
+      name: /illustrated venue sign for the stag & huntsman/i,
+    });
+    expect(fallbackArtwork).toBeInTheDocument();
+    expect(fallbackArtwork.textContent?.trim()).toBe('');
+    expect(screen.getAllByText('The Stag & Huntsman')).toHaveLength(1);
+    expect(screen.getAllByText('Hambleden, Buckinghamshire')).toHaveLength(1);
 
     // Verbatim writtenReview paragraphs (normalized from \\n\\n)
     expect(
@@ -215,5 +217,102 @@ describe('ReviewPage (/reviews/[slug])', () => {
     });
     expect(metadata.title).toBe('The King’s Arms — Bangers and Mash');
     expect(metadata.openGraph).not.toHaveProperty('images');
+  });
+
+  it('copies the venue permalink on the Review page and announces confirmation via aria-live="polite"', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    const element = await ReviewPage({
+      params: Promise.resolve({ slug: 'the-stag-and-huntsman' }),
+    });
+    render(element);
+
+    const copyButton = screen.getByRole('button', { name: /copy link/i });
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/reviews/the-stag-and-huntsman`
+      );
+    });
+
+    const liveStatus = screen.getByRole('status');
+    expect(liveStatus).toHaveAttribute('aria-live', 'polite');
+    expect(liveStatus).toHaveTextContent(/link copied/i);
+  });
+
+  it('links back to the touring atlas focused on the Venue and provides Previous / Next ranked Venue navigation', async () => {
+    // Rank #1: no Previous, Next is The Crown (#2)
+    const firstRender = render(
+      await ReviewPage({
+        params: Promise.resolve({ slug: 'the-stag-and-huntsman' }),
+      })
+    );
+
+    const viewOnAtlasLink = screen.getByRole('link', {
+      name: /view on touring atlas/i,
+    });
+    expect(viewOnAtlasLink).toHaveAttribute(
+      'href',
+      '/?venue=the-stag-and-huntsman'
+    );
+
+    const firstNav = screen.getByRole('navigation', {
+      name: /adjacent ranked venues/i,
+    });
+    expect(
+      within(firstNav).queryByRole('link', { name: /previous/i })
+    ).not.toBeInTheDocument();
+    const firstNext = within(firstNav).getByRole('link', { name: /next/i });
+    expect(firstNext).toHaveAttribute('href', '/reviews/the-crown');
+    expect(firstNext).toHaveTextContent('The Crown');
+    firstRender.unmount();
+
+    // Middle Venue (Rank #5): Previous is The Polecat Inn (#4), Next is The Shoulder of Mutton (#6)
+    const middleRender = render(
+      await ReviewPage({
+        params: Promise.resolve({ slug: 'the-kings-arms' }),
+      })
+    );
+    expect(
+      screen.getByRole('link', { name: /view on touring atlas/i })
+    ).toHaveAttribute('href', '/?venue=the-kings-arms');
+
+    const middleNav = screen.getByRole('navigation', {
+      name: /adjacent ranked venues/i,
+    });
+    const middlePrev = within(middleNav).getByRole('link', {
+      name: /previous/i,
+    });
+    expect(middlePrev).toHaveAttribute('href', '/reviews/the-polecat-inn');
+    expect(middlePrev).toHaveTextContent('The Polecat Inn');
+
+    const middleNext = within(middleNav).getByRole('link', { name: /next/i });
+    expect(middleNext).toHaveAttribute(
+      'href',
+      '/reviews/the-shoulder-of-mutton'
+    );
+    expect(middleNext).toHaveTextContent('The Shoulder of Mutton');
+    middleRender.unmount();
+
+    // Last Venue (Rank #7): Previous is The Shoulder of Mutton (#6), no Next
+    render(
+      await ReviewPage({
+        params: Promise.resolve({ slug: 'the-two-brewers' }),
+      })
+    );
+    const lastNav = screen.getByRole('navigation', {
+      name: /adjacent ranked venues/i,
+    });
+    const lastPrev = within(lastNav).getByRole('link', { name: /previous/i });
+    expect(lastPrev).toHaveAttribute('href', '/reviews/the-shoulder-of-mutton');
+    expect(lastPrev).toHaveTextContent('The Shoulder of Mutton');
+    expect(
+      within(lastNav).queryByRole('link', { name: /next/i })
+    ).not.toBeInTheDocument();
   });
 });

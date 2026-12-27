@@ -8,6 +8,7 @@ import {
 } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
+import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
 import {
   formatReviewDate,
@@ -299,11 +300,12 @@ export function InspectionSheet({
         </div>
       </div>
 
-      {/* Footer permalink */}
-      <div className="shrink-0 border-t border-atlas-border bg-atlas-paper px-5 py-3">
+      {/* Footer permalink & sharing */}
+      <div className="flex shrink-0 items-center gap-2.5 border-t border-atlas-border bg-atlas-paper px-5 py-3">
+        <CopyLinkButton path={`/reviews/${venue.slug}`} className="shrink-0" />
         <Link
           href={`/reviews/${venue.slug}`}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-brass-500/70 bg-enamel-900 px-4 py-2 text-sm font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 focus-visible:ring-offset-2 focus-visible:ring-offset-atlas-paper active:scale-[0.96]"
+          className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border border-brass-500/70 bg-enamel-900 px-4 py-2 text-sm font-semibold text-atlas-surface transition-[scale,background-color] duration-150 ease-out hover:bg-enamel-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 focus-visible:ring-offset-2 focus-visible:ring-offset-atlas-paper active:scale-[0.96]"
         >
           <span>Open full review</span>
           <span aria-hidden="true">→</span>

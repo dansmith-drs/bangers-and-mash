@@ -256,12 +256,16 @@ describe('TouringAtlas', () => {
     });
     expect(permalink).toHaveAttribute('href', '/reviews/the-stag-and-huntsman');
 
-    // Bespoke illustrated fallback when mainImageUrl is missing
+    // Bespoke compact illustrated fallback when mainImageUrl is missing (no duplicate text)
+    const fallbackArtwork = within(sheet).getByRole('img', {
+      name: /illustrated venue sign for the stag & huntsman/i,
+    });
+    expect(fallbackArtwork).toBeInTheDocument();
+    expect(fallbackArtwork.textContent?.trim()).toBe('');
+    expect(within(sheet).getAllByText('The Stag & Huntsman')).toHaveLength(1);
     expect(
-      within(sheet).getByRole('img', {
-        name: /illustrated venue sign for the stag & huntsman/i,
-      })
-    ).toBeInTheDocument();
+      within(sheet).getAllByText('Hambleden, Buckinghamshire')
+    ).toHaveLength(1);
   });
 
   it('gracefully handles missing criteria scores, missing website, and broken mainImageUrl', () => {
@@ -1148,5 +1152,39 @@ describe('TouringAtlas', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('copies the venue permalink from the Inspection Sheet and announces confirmation politely', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+
+    const sheet = screen.getByRole('dialog', { name: /the stag & huntsman/i });
+    const copyButton = within(sheet).getByRole('button', {
+      name: /copy link/i,
+    });
+
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/reviews/the-stag-and-huntsman`
+      );
+    });
+
+    const liveStatus = within(sheet).getByRole('status');
+    expect(liveStatus).toHaveAttribute('aria-live', 'polite');
+    expect(liveStatus).toHaveTextContent(/link copied/i);
   });
 });
