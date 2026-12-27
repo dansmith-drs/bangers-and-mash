@@ -743,10 +743,12 @@ describe('TouringAtlas', () => {
     });
     const firstItem = within(list).getAllByRole('listitem')[0];
     expect(within(firstItem).getByText('The Polecat Inn')).toBeInTheDocument();
-    const overallRankBadge = within(firstItem).getByLabelText(
-      /overall rank #4/i
-    );
-    expect(overallRankBadge).toHaveTextContent(/overall #4/i);
+    expect(
+      within(firstItem).getByRole('button', {
+        name: /overall rank #4.*the polecat inn/i,
+      })
+    ).toBeInTheDocument();
+    expect(firstItem).toHaveTextContent(/overall rank #4/i);
   });
 
   it('renders tier-coloured Criteria Scores bars with stable county-average ticks in the Inspection Sheet', () => {

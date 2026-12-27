@@ -1,4 +1,7 @@
-import { parseReviewDateTimestamp } from './review-format';
+import {
+  CRITERIA_ITEMS,
+  parseReviewDateTimestamp,
+} from './review-format';
 import type { CriteriaKey, CriteriaScores, Venue } from './types';
 
 export type VenueSortMode =
@@ -204,13 +207,6 @@ export function filterAndSortVenues(
   return filtered;
 }
 
-const CRITERIA_KEYS: readonly CriteriaKey[] = [
-  'fare',
-  'service',
-  'parking',
-  'ambience',
-];
-
 export function computeCriteriaAverages(
   venues: readonly Venue[]
 ): CriteriaScores {
@@ -221,7 +217,7 @@ export function computeCriteriaAverages(
     ambience: null,
   };
 
-  for (const key of CRITERIA_KEYS) {
+  for (const { key } of CRITERIA_ITEMS) {
     let sum = 0;
     let count = 0;
     for (const venue of venues) {

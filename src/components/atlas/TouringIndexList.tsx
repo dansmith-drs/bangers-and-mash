@@ -107,12 +107,11 @@ export function TouringIndexList({
                         ? `Overall rank #${venue.rank}`
                         : undefined
                     }
-                    aria-label={`Overall rank #${venue.rank}`}
                   >
                     {activeLens.isCriterion ? (
                       <>
                         <span className="text-[10px] font-medium text-umber-600">
-                          Overall{' '}
+                          Overall<span className="sr-only"> rank</span>{' '}
                         </span>
                         #{venue.rank}
                       </>

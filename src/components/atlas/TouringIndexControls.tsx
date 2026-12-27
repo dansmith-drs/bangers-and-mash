@@ -122,7 +122,7 @@ export function TouringIndexControls({
           {GENERAL_SORT_OPTIONS.map((option) => renderSortButton(option))}
         </div>
 
-        <div className="flex flex-nowrap items-center gap-1 border-t border-atlas-border/80 pt-2">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto border-t border-atlas-border/80 pt-2">
           <span className="mr-0.5 shrink-0 whitespace-nowrap text-[11px] font-semibold text-umber-600">
             Criteria lens:
           </span>
