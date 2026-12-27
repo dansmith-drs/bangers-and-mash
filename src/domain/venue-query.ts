@@ -58,6 +58,14 @@ export const VENUE_SORT_OPTIONS: readonly VenueSortOption[] = [
   },
 ];
 
+const VALID_SORT_MODES = new Set<string>(
+  VENUE_SORT_OPTIONS.map((option) => option.mode)
+);
+
+export function isVenueSortMode(value: string): value is VenueSortMode {
+  return VALID_SORT_MODES.has(value);
+}
+
 const OVERALL_LENS: VenueLens = {
   key: 'overall',
   label: 'Overall Rating',

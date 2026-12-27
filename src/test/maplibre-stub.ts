@@ -1,16 +1,21 @@
 export interface MapCameraCall {
   method: 'easeTo' | 'jumpTo' | 'fitBounds';
+  bounds?: unknown;
   options: Record<string, unknown>;
 }
 
 export interface MapLibreMockController {
   cameraCalls: MapCameraCall[];
   workerUrl: string | null;
+  triggerCanvasClick: (event?: {
+    originalEvent?: { target?: EventTarget | null };
+  }) => void;
   reset: () => void;
 }
 
 export function createMapLibreMock() {
   const cameraCalls: MapCameraCall[] = [];
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
   let workerUrl: string | null = null;
 
   class MockMarker {
@@ -42,7 +47,18 @@ export function createMapLibreMock() {
       this.container = options.container;
     }
 
-    on() {
+    on(event: string, listener: (payload: unknown) => void) {
+      let bucket = listeners.get(event);
+      if (!bucket) {
+        bucket = new Set();
+        listeners.set(event, bucket);
+      }
+      bucket.add(listener);
+      return this;
+    }
+
+    off(event: string, listener: (payload: unknown) => void) {
+      listeners.get(event)?.delete(listener);
       return this;
     }
 
@@ -54,8 +70,8 @@ export function createMapLibreMock() {
       return 10.2;
     }
 
-    fitBounds(_bounds: unknown, options: Record<string, unknown> = {}) {
-      cameraCalls.push({ method: 'fitBounds', options });
+    fitBounds(bounds: unknown, options: Record<string, unknown> = {}) {
+      cameraCalls.push({ method: 'fitBounds', bounds, options });
       return this;
     }
 
@@ -78,6 +94,7 @@ export function createMapLibreMock() {
     }
 
     remove() {
+      listeners.clear();
       this.container.innerHTML = '';
     }
   }
@@ -90,8 +107,18 @@ export function createMapLibreMock() {
     get workerUrl() {
       return workerUrl;
     },
+    triggerCanvasClick(event = {}) {
+      const clickListeners = listeners.get('click');
+      if (!clickListeners) {
+        return;
+      }
+      for (const listener of clickListeners) {
+        listener(event);
+      }
+    },
     reset() {
       cameraCalls.length = 0;
+      listeners.clear();
       workerUrl = null;
     },
   };

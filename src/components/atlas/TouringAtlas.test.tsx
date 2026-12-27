@@ -30,6 +30,7 @@ describe('TouringAtlas', () => {
   beforeEach(() => {
     mockController.reset();
     vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       configurable: true,
@@ -821,5 +822,312 @@ describe('TouringAtlas', () => {
         /parking score not recorded, county average 7\.7/i
       )
     ).toHaveTextContent('—');
+  });
+
+  it('hydrates initial venue, sort, and q state from URL query parameters and ignores invalid values gracefully', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?venue=the-polecat-inn&sort=parking-desc&q=polecat'
+    );
+
+    const { unmount } = render(
+      <TouringAtlas venues={venues} source="fixture" />
+    );
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: /the polecat inn/i })
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      within(desktopRail).getByRole('searchbox', {
+        name: /search venues by name or town/i,
+      })
+    ).toHaveValue('polecat');
+    expect(
+      within(desktopRail).getByRole('button', { name: /^best parking$/i })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const cameraGlide = mockController.cameraCalls.find(
+      (call) => call.method === 'easeTo' || call.method === 'jumpTo'
+    );
+    expect(cameraGlide?.options.center).toEqual([-0.7331, 51.6948]);
+
+    unmount();
+    mockController.reset();
+
+    // Invalid venue slug and unknown sort mode fall back gracefully to default view
+    window.history.replaceState(
+      null,
+      '',
+      '/?venue=non-existent-pub&sort=not-a-sort'
+    );
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const nextRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      within(nextRail).getByRole('button', { name: /^best rated$/i })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(
+        within(nextRail).getByRole('list', { name: /ranked venues/i })
+      ).getAllByRole('listitem')
+    ).toHaveLength(venues.length);
+  });
+
+  it('pushes history on venue open/close, replaces history on search and sort, and responds to browser popstate', async () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+    const replaceSpy = vi.spyOn(window.history, 'replaceState');
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    // Search replaces history without pushing
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    fireEvent.change(searchInput, { target: { value: 'stag' } });
+
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(replaceSpy).toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('stag');
+
+    // Sort/lens switch replaces history without pushing
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /^best fare$/i })
+    );
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe(
+      'fare-desc'
+    );
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('stag');
+
+    // Selecting a venue pushes a new browser history entry
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).get('venue')).toBe(
+      'the-stag-and-huntsman'
+    );
+
+    // Closing the Inspection Sheet pushes a history entry clearing venue while keeping sort & q
+    const sheet = screen.getByRole('dialog', { name: /the stag & huntsman/i });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: /close inspection sheet/i })
+    );
+    expect(pushSpy).toHaveBeenCalledTimes(2);
+    expect(new URLSearchParams(window.location.search).get('venue')).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe(
+      'fare-desc'
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Simulate browser Back/Forward via popstate opening a venue then closing it
+    replaceSpy.mockRestore();
+    window.history.replaceState(
+      null,
+      '',
+      '/?venue=the-crown&sort=overall-desc'
+    );
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: /the crown/i })
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(desktopRail).getByRole('button', { name: /^best rated$/i })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(searchInput).toHaveValue('');
+
+    window.history.replaceState(null, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('refits the map camera to visible mappable Venues via Fit county (respecting reduced motion) and shifts map controls when Inspection Sheet is open', () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+
+    expect(mapRegion).toHaveAttribute('data-sheet-open', 'false');
+
+    // Open Inspection Sheet: map region marks sheet open so bottom-right controls shift clear
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+    expect(mapRegion).toHaveAttribute('data-sheet-open', 'true');
+
+    mockController.cameraCalls.length = 0;
+
+    const fitCountyButton = within(mapRegion).getByRole('button', {
+      name: /fit county/i,
+    });
+    fireEvent.click(fitCountyButton);
+
+    const animatedFit = mockController.cameraCalls.find(
+      (call) => call.method === 'fitBounds'
+    );
+    expect(animatedFit).toBeDefined();
+    expect(animatedFit?.options.duration).toBe(450);
+
+    // Filter to a single town and enable reduced motion: Fit county uses instant cut over visible venues
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const searchInput = within(desktopRail).getByRole('searchbox', {
+      name: /search venues by name or town/i,
+    });
+    fireEvent.change(searchInput, { target: { value: 'Marlow' } });
+    mockController.cameraCalls.length = 0;
+
+    fireEvent.click(fitCountyButton);
+    const instantFit = mockController.cameraCalls.find(
+      (call) => call.method === 'fitBounds'
+    );
+    expect(instantFit).toBeDefined();
+    expect(instantFit?.options.duration).toBe(0);
+    expect(instantFit?.bounds).toEqual([
+      [-0.7728, 51.5686],
+      [-0.7728, 51.5686],
+    ]);
+
+    // Zero visible venues disables Fit county
+    fireEvent.change(searchInput, { target: { value: 'Nowhereville' } });
+    expect(fitCountyButton).toBeDisabled();
+  });
+
+  it('dismisses an open Inspection Sheet on bare map canvas click without interfering with plaque clicks', async () => {
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const desktopRail = screen.getByRole('complementary', {
+      name: /touring index/i,
+    });
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+
+    fireEvent.click(
+      within(desktopRail).getByRole('button', { name: /the stag & huntsman/i })
+    );
+    expect(
+      screen.getByRole('dialog', { name: /the stag & huntsman/i })
+    ).toBeInTheDocument();
+
+    // A click originating inside a venue plaque marker does not dismiss the sheet
+    const crownPlaque = within(mapRegion).getByRole('button', {
+      name: /the crown, rated 8\.7 out of 10, ranked #2/i,
+    });
+    mockController.triggerCanvasClick({
+      originalEvent: { target: crownPlaque },
+    });
+    expect(
+      screen.getByRole('dialog', { name: /the stag & huntsman/i })
+    ).toBeInTheDocument();
+
+    // Clicking bare map terrain dismisses the Inspection Sheet and clears the venue param
+    mockController.triggerCanvasClick({
+      originalEvent: { target: mapRegion },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(new URLSearchParams(window.location.search).get('venue')).toBeNull();
+
+    // Clicking bare map when no sheet is open does not push extra history entries
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+    mockController.triggerCanvasClick({
+      originalEvent: { target: mapRegion },
+    });
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it('renders a tappable backdrop and drag handle on mobile Inspection Sheet and keeps backdrop dismissal working under reduced motion', async () => {
+    let reduceMotion = false;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches:
+          query === '(prefers-reduced-motion: reduce)' ? reduceMotion : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    render(<TouringAtlas venues={venues} source="fixture" />);
+
+    const mapRegion = screen.getByRole('region', {
+      name: /buckinghamshire touring map/i,
+    });
+    const stagPlaque = within(mapRegion).getByRole('button', {
+      name: /the stag & huntsman, rated 9\.2 out of 10, ranked #1/i,
+    });
+
+    fireEvent.click(stagPlaque);
+    expect(
+      screen.getByRole('dialog', { name: /the stag & huntsman/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('inspection-sheet-drag-handle')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('inspection-sheet-backdrop'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Under reduced motion, backdrop tap still dismisses cleanly
+    reduceMotion = true;
+    fireEvent.click(stagPlaque);
+    expect(
+      screen.getByRole('dialog', { name: /the stag & huntsman/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('inspection-sheet-backdrop'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

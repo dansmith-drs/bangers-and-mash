@@ -1,6 +1,11 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
+import {
+  motion,
+  type PanInfo,
+  useDragControls,
+  useReducedMotion,
+} from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { CriteriaScoreBars } from '@/components/CriteriaScoreBars';
@@ -25,6 +30,9 @@ const SHEET_SPRING = {
   bounce: 0,
 };
 
+const DRAG_DISMISS_THRESHOLD_PX = 64;
+const DRAG_DISMISS_VELOCITY_PX = 400;
+
 function isDesktopViewport(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return true;
@@ -41,6 +49,7 @@ export function InspectionSheet({
   const headingId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
+  const sheetDragControls = useDragControls();
   const isDesktop = isDesktopViewport();
 
   useEffect(() => {
@@ -64,37 +73,91 @@ export function InspectionSheet({
   const formattedOverall = formatScore(venue.review.overallRating);
   const formattedDate = formatReviewDate(venue.review.reviewDate);
   const safeWebsiteUrl = getSafeWebsiteUrl(venue.websiteUrl);
+  const canDragMobileSheet = !prefersReducedMotion && !isDesktop;
+
+  const handleMobileSheetDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (
+      info.offset.y > DRAG_DISMISS_THRESHOLD_PX ||
+      info.velocity.y > DRAG_DISMISS_VELOCITY_PX
+    ) {
+      onClose();
+    }
+  };
 
   return (
-    <motion.section
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby={headingId}
-      initial={
-        prefersReducedMotion
-          ? { opacity: 0 }
-          : isDesktop
-            ? { opacity: 0, x: 36, y: 0 }
-            : { opacity: 0, x: 0, y: 36 }
-      }
-      animate={{
-        opacity: 1,
-        x: 0,
-        y: 0,
-        transition: prefersReducedMotion ? { duration: 0.15 } : SHEET_SPRING,
-      }}
-      exit={{
-        opacity: 0,
-        x: prefersReducedMotion ? 0 : isDesktop ? 16 : 0,
-        y: prefersReducedMotion ? 0 : isDesktop ? 0 : 16,
-        transition: {
-          duration: prefersReducedMotion ? 0.1 : 0.15,
-          ease: 'easeOut',
-        },
-      }}
-      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[84dvh] flex-col overflow-hidden rounded-t-2xl border-t border-atlas-border bg-atlas-surface shadow-2xl md:inset-y-4 md:left-auto md:right-4 md:max-h-none md:w-[26rem] md:rounded-lg md:border"
-    >
-      {/* Enamel inspection header */}
+    <div className="contents">
+      {/* Subtle mobile backdrop separating the sheet from the masthead and allowing tap-to-dismiss */}
+      <motion.div
+        aria-hidden="true"
+        data-testid="inspection-sheet-backdrop"
+        initial={{ opacity: 0 }}
+        animate={{
+          opacity: 1,
+          transition: { duration: prefersReducedMotion ? 0.1 : 0.2 },
+        }}
+        exit={{
+          opacity: 0,
+          transition: { duration: prefersReducedMotion ? 0.1 : 0.15 },
+        }}
+        onClick={onClose}
+        className="fixed inset-0 z-[25] bg-enamel-950/35 backdrop-blur-[1px] md:hidden"
+      />
+
+      <motion.section
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={headingId}
+        drag={canDragMobileSheet ? 'y' : false}
+        dragControls={sheetDragControls}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 400 }}
+        dragElastic={{ top: 0.04, bottom: 0.12 }}
+        dragMomentum={false}
+        onDragEnd={handleMobileSheetDragEnd}
+        initial={
+          prefersReducedMotion
+            ? { opacity: 0 }
+            : isDesktop
+              ? { opacity: 0, x: 36, y: 0 }
+              : { opacity: 0, x: 0, y: 36 }
+        }
+        animate={{
+          opacity: 1,
+          x: 0,
+          y: 0,
+          transition: prefersReducedMotion ? { duration: 0.15 } : SHEET_SPRING,
+        }}
+        exit={{
+          opacity: 0,
+          x: prefersReducedMotion ? 0 : isDesktop ? 16 : 0,
+          y: prefersReducedMotion ? 0 : isDesktop ? 0 : 16,
+          transition: {
+            duration: prefersReducedMotion ? 0.1 : 0.15,
+            ease: 'easeOut',
+          },
+        }}
+        className="fixed inset-x-0 bottom-0 z-30 flex max-h-[84dvh] flex-col overflow-hidden rounded-t-2xl border-t border-atlas-border bg-atlas-surface shadow-2xl md:inset-y-4 md:left-auto md:right-4 md:max-h-none md:w-[26rem] md:rounded-lg md:border"
+      >
+        {/* Mobile swipe-down drag handle */}
+        <div
+          data-testid="inspection-sheet-drag-handle"
+          onPointerDown={(event) => {
+            if (canDragMobileSheet) {
+              sheetDragControls.start(event);
+            }
+          }}
+          className="flex shrink-0 touch-none justify-center bg-enamel-900 pb-1 pt-2 md:hidden"
+        >
+          <span
+            aria-hidden="true"
+            className="h-1 w-10 rounded-full bg-brass-400/60"
+          />
+        </div>
+
+        {/* Enamel inspection header */}
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-enamel-800 bg-enamel-900 px-4 py-3 text-atlas-surface">
         <div className="flex items-center gap-2 text-xs">
           <span className="rounded border border-brass-500/70 bg-enamel-950 px-2 py-0.5 tabular-nums font-semibold text-brass-200">
@@ -225,6 +288,7 @@ export function InspectionSheet({
           <span aria-hidden="true">→</span>
         </Link>
       </div>
-    </motion.section>
+      </motion.section>
+    </div>
   );
 }

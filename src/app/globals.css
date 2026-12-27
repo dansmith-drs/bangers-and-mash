@@ -60,3 +60,25 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Keep MapLibre zoom and attribution controls clear of the mobile bottom sheet and desktop Inspection Sheet */
+.atlas-map-surface .maplibregl-ctrl-bottom-right {
+  bottom: 4.75rem;
+  transition: right 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-map-surface .maplibregl-ctrl-bottom-right {
+    transition: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .atlas-map-surface .maplibregl-ctrl-bottom-right {
+    bottom: 0;
+  }
+
+  .atlas-map-surface[data-sheet-open='true'] .maplibregl-ctrl-bottom-right {
+    right: 27rem;
+  }
+}

@@ -7,13 +7,14 @@ import {
   useDragControls,
   useReducedMotion,
 } from 'motion/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SiteFooter } from '@/components/SiteFooter';
 import type { VenuesResult } from '@/data/sheets-gateway';
 import type { Venue } from '@/domain/types';
 import {
   computeCriteriaAverages,
   filterAndSortVenues,
+  isVenueSortMode,
   type VenueSortMode,
 } from '@/domain/venue-query';
 import { AtlasMapCanvas } from './AtlasMapCanvas';
@@ -101,6 +102,77 @@ const DESKTOP_RAIL_HIDDEN_X = -416;
 const DRAG_COMMIT_THRESHOLD_PX = 64;
 const MOBILE_SHEET_DRAG_TRAVEL_PX = 360;
 
+interface AtlasUrlState {
+  venue: string | null;
+  sort: VenueSortMode;
+  q: string;
+}
+
+function parseAtlasSearchParams(
+  search: string,
+  venues: readonly Venue[]
+): AtlasUrlState {
+  const params = new URLSearchParams(search);
+  const rawVenue = params.get('venue');
+  const rawSort = params.get('sort');
+  const rawQuery = params.get('q') ?? '';
+
+  const venue =
+    rawVenue && venues.some((candidate) => candidate.slug === rawVenue)
+      ? rawVenue
+      : null;
+  const sort: VenueSortMode =
+    rawSort && isVenueSortMode(rawSort) ? rawSort : 'overall-desc';
+
+  return {
+    venue,
+    sort,
+    q: rawQuery,
+  };
+}
+
+function syncAtlasUrlHistory(
+  nextState: AtlasUrlState,
+  mode: 'push' | 'replace'
+): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  const url = new URL(window.location.href);
+
+  if (nextState.venue) {
+    url.searchParams.set('venue', nextState.venue);
+  } else {
+    url.searchParams.delete('venue');
+  }
+
+  if (nextState.sort !== 'overall-desc') {
+    url.searchParams.set('sort', nextState.sort);
+  } else {
+    url.searchParams.delete('sort');
+  }
+
+  if (nextState.q.trim().length > 0) {
+    url.searchParams.set('q', nextState.q);
+  } else {
+    url.searchParams.delete('q');
+  }
+
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+  if (nextUrl === currentUrl) {
+    return;
+  }
+
+  if (mode === 'push') {
+    window.history.pushState(null, '', nextUrl);
+  } else {
+    window.history.replaceState(null, '', nextUrl);
+  }
+}
+
 export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const [isDesktopRailOpen, setIsDesktopRailOpen] = useState(true);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
@@ -112,11 +184,33 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
   const [highlightedVenueSlug, setHighlightedVenueSlug] = useState<
     string | null
   >(null);
+  const urlStateRef = useRef<AtlasUrlState>({
+    venue: null,
+    sort: 'overall-desc',
+    q: '',
+  });
   const prefersReducedMotion = useReducedMotion();
   const mobileSheetDragControls = useDragControls();
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const desktopRailToggleRef = useRef<HTMLButtonElement | null>(null);
   const mobileSheetToggleRef = useRef<HTMLButtonElement | null>(null);
+
+  // Hydrate initial URL query params on mount and stay in sync with browser Back/Forward
+  useEffect(() => {
+    const applyFromLocation = () => {
+      const parsed = parseAtlasSearchParams(window.location.search, venues);
+      urlStateRef.current = parsed;
+      setSelectedVenueSlug(parsed.venue);
+      setSortMode(parsed.sort);
+      setSearchQuery(parsed.q);
+    };
+
+    applyFromLocation();
+    window.addEventListener('popstate', applyFromLocation);
+    return () => {
+      window.removeEventListener('popstate', applyFromLocation);
+    };
+  }, [venues]);
 
   const visibleVenues = useMemo(
     () => filterAndSortVenues(venues, { query: searchQuery, sortMode }),
@@ -150,20 +244,55 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
     setHighlightedVenueSlug((current) => (current === slug ? null : current));
   }, []);
 
+  const handleSearchChange = useCallback((query: string) => {
+    const nextState: AtlasUrlState = {
+      ...urlStateRef.current,
+      q: query,
+    };
+    urlStateRef.current = nextState;
+    setSearchQuery(query);
+    syncAtlasUrlHistory(nextState, 'replace');
+  }, []);
+
+  const handleSortChange = useCallback((mode: VenueSortMode) => {
+    const nextState: AtlasUrlState = {
+      ...urlStateRef.current,
+      sort: mode,
+    };
+    urlStateRef.current = nextState;
+    setSortMode(mode);
+    syncAtlasUrlHistory(nextState, 'replace');
+  }, []);
+
   const handleSelectVenue = useCallback(
     (venue: Venue, trigger: HTMLElement) => {
       lastTriggerRef.current = trigger;
+      const nextState: AtlasUrlState = {
+        ...urlStateRef.current,
+        venue: venue.slug,
+      };
+      urlStateRef.current = nextState;
       setSelectedVenueSlug(venue.slug);
       setIsMobileSheetOpen(false);
+      syncAtlasUrlHistory(nextState, 'push');
     },
     []
   );
 
   const handleResetLens = useCallback(() => {
-    setSortMode('overall-desc');
-  }, []);
+    handleSortChange('overall-desc');
+  }, [handleSortChange]);
 
   const handleCloseInspectionSheet = useCallback(() => {
+    if (urlStateRef.current.venue !== null) {
+      const nextState: AtlasUrlState = {
+        ...urlStateRef.current,
+        venue: null,
+      };
+      urlStateRef.current = nextState;
+      syncAtlasUrlHistory(nextState, 'push');
+    }
+
     setSelectedVenueSlug(null);
     const trigger = lastTriggerRef.current;
     lastTriggerRef.current = null;
@@ -182,6 +311,12 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
       : mobileSheetToggleRef.current;
     fallback?.focus();
   }, []);
+
+  const handleDismissFromMap = useCallback(() => {
+    if (urlStateRef.current.venue !== null) {
+      handleCloseInspectionSheet();
+    }
+  }, [handleCloseInspectionSheet]);
 
   const isFiltered = searchQuery.trim().length > 0;
   const venueCountLabel = isFiltered
@@ -214,6 +349,7 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
           onHighlightVenue={handleHighlightVenue}
           onClearHighlightVenue={handleClearHighlightVenue}
           onSelectVenue={handleSelectVenue}
+          onDismissSelectedVenue={handleDismissFromMap}
           onResetLens={handleResetLens}
         />
       </main>
@@ -273,8 +409,8 @@ export function TouringAtlas({ venues, source }: TouringAtlasProps) {
               sortMode={sortMode}
               selectedVenueSlug={selectedVenueSlug}
               highlightedVenueSlug={effectiveHighlightedVenueSlug}
-              onSearchChange={setSearchQuery}
-              onSortChange={setSortMode}
+              onSearchChange={handleSearchChange}
+              onSortChange={handleSortChange}
               onHighlightVenue={handleHighlightVenue}
               onClearHighlightVenue={handleClearHighlightVenue}
               onSelectVenue={handleSelectVenue}

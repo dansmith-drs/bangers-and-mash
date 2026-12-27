@@ -1,7 +1,7 @@
 'use client';
 
 import * as maplibregl from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Venue } from '@/domain/types';
 import { getActiveVenueLens, type VenueSortMode } from '@/domain/venue-query';
@@ -25,6 +25,7 @@ export interface AtlasMapCanvasProps {
   onHighlightVenue?: (slug: string) => void;
   onClearHighlightVenue?: (slug: string) => void;
   onSelectVenue?: (venue: Venue, trigger: HTMLElement) => void;
+  onDismissSelectedVenue?: () => void;
   onResetLens?: () => void;
 }
 
@@ -59,13 +60,19 @@ export function AtlasMapCanvas({
   onHighlightVenue,
   onClearHighlightVenue,
   onSelectVenue,
+  onDismissSelectedVenue,
   onResetLens,
 }: AtlasMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRecordsRef = useRef<Map<string, MarkerRecord>>(new Map());
   const hasFittedInitialBoundsRef = useRef(false);
+  const onDismissSelectedVenueRef = useRef(onDismissSelectedVenue);
   const [mountedMarkers, setMountedMarkers] = useState<MountedMarker[]>([]);
+
+  useEffect(() => {
+    onDismissSelectedVenueRef.current = onDismissSelectedVenue;
+  }, [onDismissSelectedVenue]);
 
   const mappableVenues = useMemo(
     () => venues.filter(hasCoordinates),
@@ -111,6 +118,19 @@ export function AtlasMapCanvas({
 
     map.on('style.load', () => {
       applyCartographicPalette(map);
+    });
+
+    map.on('click', (event) => {
+      const target = (
+        event as { originalEvent?: { target?: EventTarget | null } } | undefined
+      )?.originalEvent?.target;
+      if (
+        target instanceof Element &&
+        target.closest('.venue-plaque-marker, .maplibregl-ctrl')
+      ) {
+        return;
+      }
+      onDismissSelectedVenueRef.current?.();
     });
 
     mapRef.current = map;
@@ -251,13 +271,63 @@ export function AtlasMapCanvas({
     }
   }, [selectedVenue, isDesktopRailOpen]);
 
+  const handleFitCounty = useCallback(() => {
+    const map = mapRef.current;
+    const bounds = computeVenueBounds(mappableVenues);
+    if (!map || !bounds) {
+      return;
+    }
+
+    const reduceMotion = matchesMediaQuery('(prefers-reduced-motion: reduce)');
+    const isDesktop = matchesMediaQuery('(min-width: 768px)');
+
+    map.fitBounds(bounds, {
+      padding: {
+        top: 88,
+        right: isDesktop && selectedVenue ? DESKTOP_SHEET_RIGHT_PADDING_PX : 64,
+        bottom: 120,
+        left: isDesktop && isDesktopRailOpen ? DESKTOP_RAIL_LEFT_PADDING_PX : 48,
+      },
+      maxZoom: 11.5,
+      duration: reduceMotion ? 0 : 450,
+    });
+  }, [mappableVenues, isDesktopRailOpen, selectedVenue]);
+
   return (
     <section
       role="region"
       aria-label="Buckinghamshire touring map"
-      className="relative h-full w-full bg-atlas-land"
+      data-sheet-open={selectedVenue ? 'true' : 'false'}
+      className="atlas-map-surface relative h-full w-full bg-atlas-land"
     >
       <div ref={containerRef} className="h-full w-full" />
+
+      <button
+        type="button"
+        onClick={handleFitCounty}
+        disabled={mappableVenues.length === 0}
+        aria-label="Fit county"
+        className={`pointer-events-auto absolute bottom-[11.875rem] right-2.5 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-brass-500/70 bg-enamel-950/95 px-2.5 py-1.5 text-xs font-semibold text-atlas-surface shadow-md transition-[right,scale,background-color] duration-200 ease-out hover:bg-enamel-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-400 enabled:active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none md:bottom-[7.125rem] ${
+          selectedVenue ? 'md:right-[27.625rem]' : 'md:right-2.5'
+        }`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5 text-brass-400"
+        >
+          <path d="M2.5 6V2.5H6" />
+          <path d="M13.5 6V2.5H10" />
+          <path d="M2.5 10V13.5H6" />
+          <path d="M13.5 10V13.5H10" />
+        </svg>
+        <span>Fit county</span>
+      </button>
 
       {activeLens.isCriterion ? (
         <div
